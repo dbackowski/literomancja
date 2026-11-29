@@ -1,6 +1,7 @@
 // Symulacja balansu: boty rozgrywają wyprawy. Użycie:
 //   python3 -c "from wordfreq import top_n_list, zipf_frequency as z; open('common.txt','w').write('\\n'.join(w for w in top_n_list('pl',10**6) if z(w,'pl')>=3))"
 //   node tools/sim.js . common.txt <casual|human|solver> <liczba wypraw> [ścieżka]
+// Solver nie korzysta z common.txt, więc w CI wystarczy: node tools/sim.js . /dev/null solver 5 <ścieżka>
 const zlib=require('zlib'),fs=require('fs');require(require('path').resolve(process.argv[2],'core.js'));const LM=globalThis.LM;
 globalThis.dict=new LM.Dict(zlib.gunzipSync(fs.readFileSync(process.argv[2]+'/slowa.bin')));
 const common=new Set(fs.readFileSync(process.argv[3],'utf8').split('\n'));
@@ -22,6 +23,7 @@ for(let k=0;k<N;k++){const run=LM.newRun('s'+k,false,process.argv[6]);let steps=
     if(res&&res.pick){const o=res.pick;LM.apply(run,o,o.t==='remove'?run.bag.filter(t=>'#hgbj'.includes(t.ch)).concat(run.bag).slice(0,o.n).map(t=>t.id):[run.bag.find(t=>!t.mod&&t.ch!=='#').id]);}LM.advance(run);}
   else if(run.screen==='shop'){for(const it of run.shop){if(it.t==='tal'&&run.ink>=it.price&&run.talismans.length<6){run.ink-=it.price;LM.apply(run,it,[]);}}LM.advance(run);}
  }
+ if(!run.result)throw new Error(`wyprawa ${k} utknęła na ekranie ${run.screen}`);
  const key=run.result.win?'WIN':('ch'+run.chapter+(run.row>=6?'boss':''));res[key]=(res[key]||0)+1;}
 console.log(mode,res);
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;

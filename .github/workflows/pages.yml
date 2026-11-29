@@ -24,6 +24,12 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+      # Bot rozgrywa po 5 wypraw każdą ścieżką; wyjątek albo zapętlona wyprawa zatrzymuje wdrożenie.
+      - name: Smoke test
+        run: |
+          for c in $(node -e 'require("./core.js"); console.log(Object.keys(LM.CLASSES).join(" "))'); do
+            node tools/sim.js . /dev/null solver 5 $c
+          done
       - name: Build PWA
         run: python3 build.py --web
       - uses: actions/upload-pages-artifact@v4
