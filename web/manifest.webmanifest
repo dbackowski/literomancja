@@ -1,0 +1,19 @@
+{
+  "name": "Literomancja",
+  "short_name": "Literomancja",
+  "description": "Roguelike z polskimi słowami: układaj wyrazy z liter, pokonuj wrogów, zbieraj talizmany.",
+  "lang": "pl",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#16131d",
+  "theme_color": "#16131d",
+  "categories": ["games", "education", "word"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

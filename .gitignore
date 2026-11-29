@@ -1,0 +1,5 @@
+dist/
+index.html
+slowa.txt
+node_modules/
+__pycache__/
