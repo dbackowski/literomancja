@@ -261,6 +261,8 @@ body.noanim .tile.deal, body.noanim .tile.flip, body.noanim .tile.blotting::afte
 .ach.got .medal { background: var(--gold); color: #2a1d05; }
 .ach b { font-size: 15px; } .ach span { font-size: 13px; color: var(--muted); }
 .ach:not(.got) b { color: var(--muted); }
+#upd { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: translateX(-50%); background: var(--panel); border: 1px solid var(--gold); border-radius: 12px; padding: 8px 8px 8px 14px; display: flex; gap: 12px; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.5); z-index: 50; }
+#upd[hidden] { display: none; }
 .toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); transform: translateX(-50%); background: var(--panel); border: 1px solid var(--gold); border-radius: 12px; padding: 10px 14px; display: grid; grid-template-columns: 34px 1fr; gap: 0 10px; align-items: center; min-width: min(320px, 90vw); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .toast .medal { grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: #2a1d05; font-weight: 800; }
 .toast small { color: var(--gold); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
@@ -295,6 +297,7 @@ body.noanim .tile.deal, body.noanim .tile.flip, body.noanim .tile.blotting::afte
 
 <div id="app"><div class="loading">Wczytuję słownik…</div></div>
 <div id="ovl"></div>
+<div id="upd" hidden>Jest nowa wersja gry <button class="btn main" id="reload">Odśwież</button></div>
 
 <script>/*CORE*/</script>
 <script>/*FX*/</script>
@@ -357,6 +360,7 @@ function tileHTML(t, ch, extra = '', attrs = '') {
 // ---------- ekrany ----------
 function render() {
   checkRunAch();
+  $('#upd').hidden = !ui.update || !!(run && run.screen === 'fight');   // nie przerywamy walki
   if (!run) return renderTitle();
   if (run.screen === 'map') return renderMap();
   if (run.screen === 'event') return renderEvent();
@@ -818,7 +822,8 @@ function showMenu() {
     <button class="btn" data-a="rules">Zasady i wartości liter</button>
     <button class="btn" data-a="home">Wróć do ekranu tytułowego (wyprawa zostanie zapisana)</button>
     <button class="btn wax" data-a="quit">Porzuć wyprawę</button>
-    <button class="btn ghost" data-a="close">Zamknij</button></div>`, e => {
+    <button class="btn ghost" data-a="close">Zamknij</button>
+    ${window.LM_VER ? `<p class="muted" style="text-align:center;font-size:12px;margin:0">Wersja ${esc(window.LM_VER)}</p>` : ''}</div>`, e => {
     const sp = e.target.closest('[data-speed]'); if (sp) { settings.speed = sp.dataset.speed; applySettings(); return showMenu(); }
     const a = e.target.closest('[data-a]'); if (!a) return;
     const k = a.dataset.a;
@@ -1073,6 +1078,16 @@ document.addEventListener('keydown', e => {
   if (k === 'escape') { sel = []; return render(); }
   if (k.length === 1 && L.ALPHA.includes(k)) { e.preventDefault(); typeLetter(k); }
 });
+
+// Aktualizacja PWA: sw.js przejmuje stronę od razu po instalacji nowej wersji (skipWaiting + clients.claim).
+// controllerchange przy pierwszej instalacji pomijamy – wtedy strona nie miała jeszcze kontrolera.
+const sw = navigator.serviceWorker;
+if (sw) {
+  const hadSW = !!sw.controller;
+  sw.addEventListener('controllerchange', () => { if (hadSW) { ui.update = true; render(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sw.getRegistration().then(r => r && r.update()).catch(() => {}); });
+}
+$('#reload').addEventListener('click', () => { save(); location.reload(); });
 
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); ui.install = e; if (!run) render(); });
 addEventListener('appinstalled', () => { ui.install = null; if (!run) render(); });

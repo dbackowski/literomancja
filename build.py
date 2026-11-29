@@ -3,7 +3,7 @@
   python3 build.py          -> index.html + slowa.txt (pojedyncza strona do podglądu, czcionki z Google Fonts)
   python3 build.py --web    -> dist/ (PWA na GitHub Pages: manifest, service worker, ikony, czcionki offline, slowa.bin)
 """
-import base64, hashlib, json, pathlib, shutil, sys
+import base64, datetime, hashlib, json, pathlib, shutil, subprocess, sys
 
 d = pathlib.Path(__file__).parent
 page = (d / 'page.html').read_text(encoding='utf-8')
@@ -23,6 +23,8 @@ if '--web' in sys.argv:
     shutil.copy(d / 'slowa.bin', out / 'slowa.bin')
     shutil.copy(d / 'web' / 'manifest.webmanifest', out / 'manifest.webmanifest')
     html = cut(html, '<!--FONTS-->', '<!--/FONTS-->', '<link rel="stylesheet" href="fonts/fonts.css">')
+    sha = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=d, capture_output=True, text=True).stdout.strip()
+    ver = ' · '.join(filter(None, [datetime.date.today().isoformat(), sha]))
     html = html.replace('<!--PWA-->', '\n'.join([
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
         '<meta name="theme-color" content="#16131d">',
@@ -33,6 +35,7 @@ if '--web' in sys.argv:
         '<meta name="apple-mobile-web-app-capable" content="yes">',
         '<meta name="mobile-web-app-capable" content="yes">',
         '<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html,body{margin:0;font-family:system-ui,sans-serif;font-size:14px}[hidden]{display:none!important}</style>',
+        f"<script>window.LM_VER='{ver}';</script>",
         "<script>window.LM_DICT='slowa.bin';if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));</script>",
     ]))
     html = '<!doctype html>\n<html lang="pl">\n<head>\n<meta charset="utf-8">\n' + html.replace('<div id="app">', '</head>\n<body>\n<div id="app">', 1) + '\n</body>\n</html>\n'
