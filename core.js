@@ -13,12 +13,12 @@
   // ---------- słownik ----------
   function Dict(raw) {
     let n = 0; for (let p = 0; p < raw.length; p++) if (raw[p] >= 64) n++;
-    const codes = new Float64Array(n), cur = new Uint8Array(10);
+    const codes = new Float64Array(n), cur = new Uint8Array(10), pop = new Uint8Array(n);   // pop: popularne słowo (bajt 33)
     let len = 0, k = -1;
     const flush = () => { let c = 0; for (let i = 0; i < 10; i++) c = c * 33 + (i < len ? cur[i] : 0); codes[k] = c; };
-    for (let p = 0; p < raw.length; p++) { const b = raw[p]; if (b >= 64) { if (k >= 0) flush(); k++; len = b - 64; } else cur[len++] = b; }
+    for (let p = 0; p < raw.length; p++) { const b = raw[p]; if (b >= 64) { if (k >= 0) flush(); k++; len = b - 64; } else if (b === 33) pop[k] = 1; else cur[len++] = b; }
     if (k >= 0) flush();
-    this.codes = codes; this.n = n; this.masks = null;
+    this.codes = codes; this.n = n; this.pop = pop; this.masks = null;
   }
   Dict.prototype.code = function (w) {
     if (w.length < 2 || w.length > 10) return -1;
@@ -55,7 +55,7 @@
       for (let i = 0; i < L; i++) { const d = out[i]; if (++need[d] > cnt[d]) miss++; }
       if (miss > blanks) continue;
       let w = ''; for (let i = 0; i < L; i++) w += ALPHA[out[i] - 1];
-      cb(w);
+      cb(w, this.pop[k]);
     }
   };
 
@@ -394,15 +394,15 @@
     f.log.push(`Użyto: ${SCROLLS[id].n}.`);
     return ev;
   }
-  function oracle(run) { // najlepsze słowo z ręki
+  function oracle(run) { // najlepsze popularne słowo z ręki (gdy żadne nie zadaje obrażeń: najlepsze w ogóle)
     const f = run.fight; const ids = f.hand.filter(id => id !== f.blot && tileCh(run, id) !== '#');
     const letters = ids.map(id => tileCh(run, id));
-    let best = null;
-    G.dict.each(letters, w => {
+    const best = [null, null];
+    G.dict.each(letters, (w, pop) => {
       const sel = assign(run, ids, w); if (!sel) return;
-      const c = evaluate(run, sel); if (c.ok && (!best || c.dmg > best.dmg)) best = { w, dmg: c.dmg, sel };
+      const c = evaluate(run, sel); if (c.ok && (!best[pop] || c.dmg > best[pop].dmg)) best[pop] = { w, dmg: c.dmg, sel };
     });
-    return best;
+    return best[1] && (best[1].dmg > 0 || !best[0]) ? best[1] : best[0];
   }
   // Dopasuj płytki do słowa (najcenniejsze płytki dla każdej litery, '?' na końcu).
   function assign(run, ids, w) {

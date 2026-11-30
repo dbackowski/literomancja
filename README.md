@@ -28,11 +28,13 @@ Potem otwórz http://localhost:8000/
 | `page.html` | Interfejs. Znaczniki `/*CORE*/` i `/*FX*/` są zastępowane treścią `core.js` i `fx.js`. |
 | `build.py` | Buduje stronę do podglądu albo PWA (`--web`). |
 | `web/` | Manifest, service worker, ikony i czcionki (offline) dla PWA. |
-| `slowa.bin` | Słownik: 1 158 358 słów (2–10 liter), kodowanie prefiksowe + gzip. |
-| `tools/build_dict.py` | Buduje `slowa.bin` z listy SJP.PL. |
+| `slowa.bin` | Słownik: 1 158 358 słów (2–10 liter), kodowanie prefiksowe + gzip. 106 153 z nich ma znacznik „popularne” – Wyrocznia podpowiada je w pierwszej kolejności. |
+| `tools/build_dict.py` | Buduje `slowa.bin` z listy SJP.PL i oznacza słowa popularne (Morfeusz 2 + KWJP + `wordfreq`). |
 | `tools/icons.js` | Renderuje ikony PNG (wymaga Playwright). |
 | `docs/screenshot.sh` | Odtwarza `docs/screenshot.png` (zrzut do README) w Chrome bez okna. |
 
 ## Licencje i źródła
 - Słownik: [SJP.PL – wersja do gier słownych](https://sjp.pl/sl/growy/) (CC BY 4.0 / GPL 2).
+- Słowa popularne: lematy z [Morfeusza 2](http://morfeusz.sgjp.pl/) (SGJP, BSD), częstości z [KWJP](https://github.com/ipipan/kwjp100-varia) (IPI PAN, CC BY 4.0)
+  i [wordfreq](https://github.com/rspeer/wordfreq) (dane CC BY-SA 4.0).
 - Czcionki: Alegreya i Alegreya Sans (SIL Open Font License 1.1).
