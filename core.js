@@ -114,8 +114,8 @@
       score(c, run, f) { if (f && f.words === 0) { c.x *= 3; c.notes.push('Prolog ×3'); } } },
     rozped: { n: 'Rozpęd', p: 34, d: 'Każde kolejne słowo w walce: +0,5 do mnożnika (narasta).',
       score(c, run, f) { if (f && f.words) { c.mult += 0.5 * f.words; c.notes.push(`Rozpęd +${fmt(0.5 * f.words)} mn.`); } } },
-    rymopis: { n: 'Rymopis', p: 28, d: 'Słowo rymujące się z poprzednim (te same 2 ostatnie litery): ×2.',
-      score(c, run, f) { if (f && f.last && f.last.slice(-2) === c.w.slice(-2)) { c.x *= 2; c.notes.push('Rym ×2'); } } },
+    rymopis: { n: 'Rymopis', p: 28, d: 'Słowo rymujące się z poprzednim (ta sama ostatnia litera): ×2.',
+      score(c, run, f) { if (f && f.last && f.last.slice(-1) === c.w.slice(-1)) { c.x *= 2; c.notes.push('Rym ×2'); } } },
     kolekcjoner: { n: 'Kolekcjoner', p: 32, d: 'Każde nowe słowo od 6 liter w tej wyprawie daje na stałe +1 do sumy wszystkich słów.',
       score(c, run) { if (run.collect) { c.base += run.collect; c.notes.push(`Kolekcja +${run.collect}`); } } },
     alchemik: { n: 'Alchemik', p: 30, d: 'Złote płytki mnożą wartość ×5 zamiast ×3.' },
@@ -163,7 +163,7 @@
     kaligraf: { n: 'Kaligraf', hp: 58, elite: 1, pat: [['atk', 5], ['def', 8], ['atk', 8]], pass: 'Ceni tylko długie, piękne słowa. Słowa krótsze niż 5 liter zadają połowę obrażeń.', halfBelow: 5 },
     zapozyczenie: { n: 'Zapożyczenie', hp: 54, elite: 1, pat: [['atk', 5], ['atk', 6], ['def', 7]], pass: 'Co turę pożycza jedną płytkę z twojej ręki i oddaje dopiero po walce.', steal: 1 },
     korektor: { n: 'Korektor w płynie', hp: 56, elite: 1, pat: [['atk', 6], ['atk', 6], ['def', 8], ['atk', 7]], pass: 'Co turę zamalowuje jedną płytkę w ręce: do końca walki jest warta 0 pkt.', zero: 1 },
-    kartka: { n: 'Biała kartka', hp: 220, boss: 1, pat: [['atk', 11], ['atk', 12], ['def', 20], ['atk', 18]], pass: 'Co dwie tury odbiera ci jedną płytkę z ręki (najmniej 5).', shrink: 1 },
+    kartka: { n: 'Biała kartka', hp: 200, boss: 1, pat: [['atk', 11], ['atk', 12], ['def', 20], ['atk', 18]], pass: 'Co dwie tury odbiera ci jedną płytkę z ręki (najmniej 5).', shrink: 1 },
   };
   const CHAPTERS = [
     { n: 'Rozdział I · Brudnopis', pool: ['literowka', 'kleks', 'chochlik', 'przecinek'], boss: 'byk' },
@@ -171,7 +171,7 @@
     { n: 'Rozdział III · Rękopis', pool: ['tautolog', 'zecer', 'grafoman', 'pleonazm'], boss: 'kartka' },
   ];
   const ELITES = ['kaligraf', 'zapozyczenie', 'korektor'];
-  const ELITE_HP = [1, 1.8, 3.0], ELITE_ATK = [1, 1.4, 1.85];
+  const ELITE_HP = [1, 1.8, 2.6], ELITE_ATK = [1, 1.4, 1.7];
   const NODES = ['fight', 'elite', 'event', 'shop', 'rest', 'boss'];
   const NODE_NAMES = { fight: 'Walka', elite: 'Elita', event: 'Wydarzenie', shop: 'Kram', rest: 'Czytelnia', boss: 'Boss' };
   const MAP_ROWS = 6, MAP_COLS = 4; // rzędy 0..5, potem boss

@@ -1,16 +1,14 @@
 // Symulacja balansu: boty rozgrywają wyprawy. Użycie:
-//   python3 -c "from wordfreq import top_n_list, zipf_frequency as z; open('common.txt','w').write('\\n'.join(w for w in top_n_list('pl',10**6) if z(w,'pl')>=3))"
-//   node tools/sim.js . common.txt <casual|human|solver> <liczba wypraw> [ścieżka]
-// Solver nie korzysta z common.txt, więc w CI wystarczy: node tools/sim.js . /dev/null solver 5 <ścieżka>
+//   node tools/sim.js . <casual|human|solver> <liczba wypraw> [ścieżka]
+// casual i human układają tylko słowa oznaczone w słowniku jako popularne (casual do 6 liter, human do 7), solver – dowolne.
 const zlib=require('zlib'),fs=require('fs');require(require('path').resolve(process.argv[2],'core.js'));const LM=globalThis.LM;
 globalThis.dict=new LM.Dict(zlib.gunzipSync(fs.readFileSync(process.argv[2]+'/slowa.bin')));
-const common=new Set(fs.readFileSync(process.argv[3],'utf8').split('\n'));
-const mode=process.argv[4]||'human', N=+process.argv[5]||40;
+const mode=process.argv[3]||'human', N=+process.argv[4]||40;
 function bestMove(run){const f=run.fight;const ids=f.hand.filter(i=>i!==f.blot&&LM.tileCh(run,i)!=='#');const all=[];
- dict.each(ids.map(i=>LM.tileCh(run,i)),w=>{if(mode!=='solver'&&(!common.has(w)||w.length>(mode==='casual'?6:7)))return;const sel=LM.assign(run,ids,w);if(!sel)return;
+ dict.each(ids.map(i=>LM.tileCh(run,i)),(w,pop)=>{if(mode!=='solver'&&(!pop||w.length>(mode==='casual'?6:7)))return;const sel=LM.assign(run,ids,w);if(!sel)return;
   const fix=sel.map(s=>({id:s.id,ch:s.ch}));const c=LM.evaluate(run,fix);if(c.ok)all.push({dmg:c.dmg,sel:fix,w});});all.sort((a,b)=>b.dmg-a.dmg);return mode==='casual'?all[Math.min(all.length-1,4)]:all[0];}
 let res={},turns=[],dmgs=[],deaths={};
-for(let k=0;k<N;k++){const run=LM.newRun('s'+k,false,process.argv[6]);let steps=0,ft=0;
+for(let k=0;k<N;k++){const run=LM.newRun('s'+k,false,process.argv[5]);let steps=0,ft=0;
  while(run.screen!=='end'&&steps++<2000){
   if(run.screen==='fight'){if(run.fight.turn===0&&run.scrolls.length&&run.fight.enemy.hp>40){LM.useScroll(run,0);if(run.screen!=='fight')continue;}let b=bestMove(run);ft++;
    if((!b||b.dmg<8)&&run.fight.exch>0){LM.exchange(run,[]);continue;}
@@ -24,8 +22,9 @@ for(let k=0;k<N;k++){const run=LM.newRun('s'+k,false,process.argv[6]);let steps=
   else if(run.screen==='shop'){for(const it of run.shop){if(it.t==='tal'&&run.ink>=it.price&&run.talismans.length<6){run.ink-=it.price;LM.apply(run,it,[]);}}LM.advance(run);}
  }
  if(!run.result)throw new Error(`wyprawa ${k} utknęła na ekranie ${run.screen}`);
- const key=run.result.win?'WIN':('ch'+run.chapter+(run.row>=6?'boss':''));res[key]=(res[key]||0)+1;}
-console.log(mode,res);
+ const key=run.result.win?'WIN':('ch'+run.chapter+(run.row>=6?'boss':''));res[key]=(res[key]||0)+1;if(!run.result.win)deaths[run.result.enemy]=(deaths[run.result.enemy]||0)+1;}
+console.log(mode,JSON.stringify(res));
+console.log('porażki',Object.entries(deaths).sort((a,b)=>b[1]-a[1]).map(([e,n])=>e+' '+n).join(', '));
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
 console.log('avg dmg/word',avg(dmgs).toFixed(1));
 for(let c=0;c<3;c++){const t=turns.filter(x=>x[0]===c).map(x=>x[1]);console.log('ch',c,'avg turns/fight',avg(t).toFixed(1));}

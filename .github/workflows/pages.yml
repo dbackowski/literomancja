@@ -28,7 +28,7 @@ jobs:
       - name: Smoke test
         run: |
           for c in $(node -e 'require("./core.js"); console.log(Object.keys(LM.CLASSES).join(" "))'); do
-            node tools/sim.js . /dev/null solver 5 $c
+            node tools/sim.js . solver 5 $c
           done
       - name: Build PWA
         run: python3 build.py --web
