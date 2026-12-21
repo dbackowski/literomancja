@@ -12,7 +12,7 @@ for(let k=0;k<N;k++){const run=LM.newRun('s'+k,false,process.argv[5]);let steps=
  while(run.screen!=='end'&&steps++<2000){
   if(run.screen==='fight'){if(run.fight.turn===0&&run.scrolls.length&&run.fight.enemy.hp>40){LM.useScroll(run,0);if(run.screen!=='fight')continue;}let b=bestMove(run);ft++;
    if((!b||b.dmg<8)&&run.fight.exch>0){LM.exchange(run,[]);continue;}
-   if(!b){LM.exchange(run,[]);run.fight.exch++;continue;}
+   if(!b){LM.exchange(run,[]);continue;}  // bez wymian: Przeczekaj
    dmgs.push(b.dmg);LM.play(run,b.sel);if(run.screen!=='fight'){turns.push([run.chapter,ft]);ft=0;}}
   else if(run.screen==='reward'){const o=run.offer.find(o=>o.t==='tal')||run.offer[0];
    LM.apply(run,o,o.t==='mod'?[run.bag[0].id]:o.t==='remove'?[run.bag.find(t=>'hgbjł'.includes(t.ch))?.id||run.bag[0].id]:[]);LM.advance(run);}

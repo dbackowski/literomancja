@@ -7,7 +7,7 @@ set -euo pipefail
 SEED=${SEED:-readme}
 FIGHTS=${FIGHTS:-3}
 MAXLEN=${MAXLEN:-6}
-WORD=${WORD-remis}           # word laid out in the spell field (must fit the final hand; empty = the bot's best)
+WORD=${WORD-marca}           # word laid out in the spell field (must fit the final hand; empty = the bot's best)
 W=${W:-1100}; H=${H:-640}
 CHROME=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 

@@ -138,17 +138,17 @@
   };
   const SCROLL_MAX = 3;
   const CLASSES = {
-    kaligrafia: { n: 'Kaligrafia', d: 'Zrównoważony początek. Dwie ogniste płytki w worku i Zwój mocy.', hp: 60, tal: [], mods: { fire: 2 }, scrolls: ['moc'] },
-    poezja: { n: 'Poezja', d: 'Talizman Rymopis, więcej samogłosek i Zwój tasowania. Trochę mniej życia.', hp: 57, tal: ['rymopis'], extra: 'aeoi', scrolls: ['tasowanie'] },
+    kaligrafia: { n: 'Kaligrafia', d: 'Zrównoważony początek. Dwie ogniste płytki w worku i Zwój mocy.', hp: 56, tal: [], mods: { fire: 2 }, scrolls: ['moc'] },
+    poezja: { n: 'Poezja', d: 'Talizman Rymopis, więcej samogłosek i Zwój tasowania.', hp: 60, tal: ['rymopis'], extra: 'aeoi', scrolls: ['tasowanie'] },
     gramatyka: { n: 'Gramatyka', d: 'Odmiana to broń. Talizman Dopełniacz, dodatkowe Ó i W, więcej życia.', hp: 66, tal: ['dopelniacz'], extra: 'ów', scrolls: [] },
-    alchemia: { n: 'Alchemia', d: 'Talizman Alchemik i dwie złote płytki (×5 wartości). Mniej życia.', hp: 54, tal: ['alchemik'], mods: { gold: 2 }, scrolls: ['leczenie'], lock: 'byk' },
+    alchemia: { n: 'Alchemia', d: 'Talizman Alchemik i trzy złote płytki (×5 wartości).', hp: 58, tal: ['alchemik'], mods: { gold: 3 }, scrolls: ['leczenie'], lock: 'byk' },
   };
 
   // Wrogowie: pattern = zamiary po kolei; passive opisuje zasadę.
   const ENEMIES = {
-    literowka: { n: 'Literówka', hp: 26, pat: [['atk', 3], ['atk', 4], ['def', 6], ['atk', 4]], pass: 'Zwykła pomyłka. Nic szczególnego.' },
-    kleks: { n: 'Kleks', hp: 30, pat: [['atk', 2], ['atk', 6]], pass: 'Co turę zakleja jedną płytkę w ręce. Zaklejonej nie da się użyć.', blot: 1 },
-    chochlik: { n: 'Chochlik drukarski', hp: 28, pat: [['atk', 4], ['atk', 4], ['atk', 5]], pass: 'Co turę podmienia literę na jednej płytce w ręce (do końca walki).', swap: 1 },
+    literowka: { n: 'Literówka', hp: 36, pat: [['atk', 3], ['atk', 4], ['def', 6], ['atk', 4]], pass: 'Zwykła pomyłka. Nic szczególnego.' },
+    kleks: { n: 'Kleks', hp: 40, pat: [['atk', 2], ['atk', 6]], pass: 'Co turę zakleja jedną płytkę w ręce. Zaklejonej nie da się użyć.', blot: 1 },
+    chochlik: { n: 'Chochlik drukarski', hp: 38, pat: [['atk', 4], ['atk', 4], ['atk', 5]], pass: 'Co turę podmienia literę na jednej płytce w ręce (do końca walki).', swap: 1 },
     byk: { n: 'Byk ortograficzny', hp: 70, boss: 1, pat: [['atk', 5], ['atk', 5], ['def', 10], ['atk', 11]], pass: 'Słowa krótsze niż 4 litery nie zadają mu obrażeń.', minLen: 4 },
     cenzor: { n: 'Cenzor', hp: 60, pat: [['atk', 6], ['atk', 7], ['def', 10]], pass: 'Wybiera zakazaną literę. Słowa z nią zadają połowę obrażeń.', ban: 1 },
     echo: { n: 'Echo', hp: 55, pat: [['atk', 6], ['atk', 8]], pass: 'Odbija w ciebie 20% zadanych mu obrażeń.', reflect: 0.2 },
@@ -157,7 +157,7 @@
     tautolog: { n: 'Tautolog', hp: 105, pat: [['atk', 9], ['atk', 11], ['def', 16]], pass: 'Nie przyjmuje słów, których użyłeś już w tej wyprawie.', runBan: 1 },
     zecer: { n: 'Zecer', hp: 110, pat: [['atk', 10], ['atk', 12]], pass: 'Rozsypał czcionki: masz o jedną płytkę mniej w ręce.', hand: -1 },
     grafoman: { n: 'Grafoman', hp: 110, pat: [['atk', 6]], pass: 'Rozpisuje się: każdy jego atak jest o 2 silniejszy od poprzedniego.', rage: 2 },
-    przecinek: { n: 'Przecinek', hp: 24, pat: [['atk', 2, 2], ['atk', 2, 2], ['def', 5]], pass: 'Wtrąca się: każdy jego atak trafia dwa razy.' },
+    przecinek: { n: 'Przecinek', hp: 32, pat: [['atk', 2, 2], ['atk', 2, 2], ['def', 5]], pass: 'Wtrąca się: każdy jego atak trafia dwa razy.' },
     anglicyzm: { n: 'Anglicyzm', hp: 58, pat: [['atk', 7], ['atk', 7], ['def', 10]], pass: '„Sorry, nie rozumiem.” Słowa z polskimi znakami (ą ć ę ł ń ó ś ź ż) zadają o 30% mniej.', anti: 1 },
     pleonazm: { n: 'Pleonazm', hp: 108, pat: [['atk', 6, 2], ['def', 14], ['atk', 7, 2]], pass: 'Powtarza się dwa razy: każdy atak trafia podwójnie.' },
     kaligraf: { n: 'Kaligraf', hp: 58, elite: 1, pat: [['atk', 5], ['def', 8], ['atk', 8]], pass: 'Ceni tylko długie, piękne słowa. Słowa krótsze niż 5 liter zadają połowę obrażeń.', halfBelow: 5 },
@@ -368,10 +368,12 @@
     if (run.hp <= 0) { ev.lose = true; lose(run); return; }
     drawUp(run); turnStart(run);
   }
+  // Bez wymian w zapasie: „Przeczekaj” – płytki idą na stos odrzuconych, a wróg wykonuje swój ruch. Zwraca wtedy zdarzenia.
   function exchange(run, ids) {
-    const f = run.fight; if (f.exch <= 0) return false;
+    const f = run.fight; if (f.done) return false;
     if (!ids.length) ids = f.hand.slice();
     for (const id of ids) { f.hand.splice(f.hand.indexOf(id), 1); f.discard.push(id); }
+    if (f.exch <= 0) { const ev = { pass: true }; f.log.push('Przeczekujesz turę.'); enemyAct(run, ev); return ev; }
     f.exch--; drawUp(run);
     if (f.blot && !f.hand.includes(f.blot)) f.blot = null;
     return true;

@@ -445,7 +445,7 @@ function renderFight() {
   <div class="actions">
     <button class="btn main" id="cast" ${ok ? '' : 'disabled'}>Rzuć zaklęcie</button>
     <button class="btn" id="clear" ${sel.length ? '' : 'disabled'}>Cofnij<small>Backspace</small></button>
-    <button class="btn" id="exch" ${f.exch > 0 ? '' : 'disabled'}>Wymień<small>${sel.length ? 'wybrane' : 'całą rękę'} · ${f.exch}</small></button>
+    <button class="btn" id="exch">${f.exch > 0 ? `Wymień<small>${sel.length ? 'wybrane' : 'całą rękę'} · ${f.exch}</small>` : `Przeczekaj<small>wymień${sel.length ? ' wybrane' : ''}, wróg działa</small>`}</button>
     <button class="btn" id="shuf">Tasuj<small>kolejność</small></button>
     <button class="btn" id="orac" ${run.ink >= 4 ? '' : 'disabled'}>Wyrocznia<small>● 4</small></button>
   </div>
@@ -993,8 +993,19 @@ async function doScroll(i) {
   if (!toasting) nextToast();
 }
 async function doExchange() {
-  const f = run.fight; if (busy || f.exch <= 0) return;
+  const f = run.fight; if (busy) return;
   const ids = sel.length ? sel.map(s => s.id) : f.hand.slice();
+  if (f.exch <= 0) {
+    const ev = L.exchange(run, ids); if (!ev) return;
+    sel = []; ui.oracle = null; ui.scr = null; ui.prevHand = []; save();
+    if (run.screen === 'end') recordBest();
+    if (animOn()) {
+      busy = true; rush = false; document.body.classList.add('busy');
+      try { $$('#hand .tile, #slots .tile').forEach(t => t.classList.add('out')); FX.sfx('deal'); await enemySequence(ev); if (ev.lose) { FX.sfx('lose'); await FX.flash('rgba(10,8,14,.9)', K(), 900); } } catch (err) { console.error(err); }
+      busy = false; rush = false; document.body.classList.remove('busy');
+    }
+    render(); if (!toasting) nextToast(); return;
+  }
   if (animOn()) {
     busy = true;
     ids.forEach(id => { const t = document.querySelector(`[data-hand="${id}"]`); if (t) { t.classList.remove('used', 'deal'); t.classList.add('out'); } });
