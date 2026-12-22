@@ -9,6 +9,7 @@
   const POW = []; for (let i = 0; i < 10; i++) POW[i] = Math.pow(33, 9 - i);
   const LEN_MULT = [0, 0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6];
   const MAXLEN = 10;
+  const GUARD = 0.35;   // Osłona: słowo zamiast obrażeń daje pancerz = GUARD × obrażenia
 
   // ---------- słownik ----------
   function Dict(raw) {
@@ -326,13 +327,15 @@
   function hurtPlayer(run, n) {
     const f = run.fight; const a = Math.min(f.armor, n); f.armor -= a; const d = n - a; run.hp = Math.max(0, run.hp - d); return d;
   }
-  // Zwraca zdarzenia do animacji.
-  function play(run, sel) {
+  const guardOf = c => Math.round(c.dmg * GUARD);
+  // Zwraca zdarzenia do animacji. guard: Osłona – zamiast obrażeń pancerz.
+  function play(run, sel, guard) {
     const f = run.fight, E = ENEMIES[f.enemy.key], en = f.enemy;
     const c = evaluate(run, sel); if (!c.ok) return null;
-    const ev = { word: c.w, dmg: c.dmg, notes: c.notes, steps: c.steps, base: c.base, mult: c.mult, x: c.x, prevBest: run.stats.best ? run.stats.best.dmg : 0, armorGain: c.armor, hit: 0, blocked: 0, taken: 0, heal: 0, win: false, lose: false };
-    // obrażenia
-    const blocked = Math.min(en.armor, c.dmg); en.armor -= blocked; const hit = c.dmg - blocked;
+    const ev = { word: c.w, dmg: c.dmg, guard: !!guard, notes: c.notes, steps: c.steps, base: c.base, mult: c.mult, x: c.x, prevBest: run.stats.best ? run.stats.best.dmg : 0, armorGain: c.armor, hit: 0, blocked: 0, taken: 0, heal: 0, win: false, lose: false };
+    // obrażenia albo osłona
+    if (guard) { const g = guardOf(c); c.armor += g; ev.armorGain = c.armor; ev.guardArmor = g; }
+    const blocked = guard ? 0 : Math.min(en.armor, c.dmg); en.armor -= blocked; const hit = guard ? 0 : c.dmg - blocked;
     en.hp = Math.max(0, en.hp - hit); ev.hit = hit; ev.blocked = blocked;
     f.armor += c.armor;
     let heal = c.heal + (has(run, 'pijawka') ? Math.round(hit * 0.15) : 0);
@@ -341,13 +344,13 @@
     if (E.short && c.L < E.short[0] && en.hp > 0) { en.hp = Math.min(en.hpMax, en.hp + E.short[1]); ev.enemyHeal = E.short[1]; }
     // statystyki
     run.stats.dmg += hit; run.stats.words++;
-    if (!run.stats.best || c.dmg > run.stats.best.dmg) run.stats.best = { w: c.w, dmg: c.dmg };
+    if (!guard && (!run.stats.best || c.dmg > run.stats.best.dmg)) run.stats.best = { w: c.w, dmg: c.dmg };
     if (c.L > run.stats.longest.length) run.stats.longest = c.w;
     if (c.L >= 6 && has(run, 'kolekcjoner') && !run.collected.includes(c.w)) { run.collected.push(c.w); run.collect++; }
     f.used.push(c.w); if (!run.usedRun.includes(c.w)) run.usedRun.push(c.w);
     f.words++; f.last = c.w; f.power = 0;
     for (const s of sel) { f.hand.splice(f.hand.indexOf(s.id), 1); f.discard.push(s.id); }
-    f.log.push(`${c.w.toUpperCase()}: ${hit} obrażeń${blocked ? ` (${blocked} zablokował pancerz)` : ''}.`);
+    f.log.push(guard ? `${c.w.toUpperCase()}: osłona, +${c.armor} pancerza.` : `${c.w.toUpperCase()}: ${hit} obrażeń${blocked ? ` (${blocked} zablokował pancerz)` : ''}.`);
     if (en.hp <= 0) { ev.win = true; winFight(run); return ev; }
     if (run.hp <= 0) { ev.lose = true; lose(run); return ev; }
     enemyAct(run, ev);
@@ -584,6 +587,6 @@
     if (o.t === 'ink') return { title: `+${o.n} atramentu`, text: 'Do wydania w kramie.', kind: 'Atrament' };
   }
 
-  G.LM = { SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
+  G.LM = { GUARD, guardOf, SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
     advance, apply, describe, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
 })(typeof window !== 'undefined' ? window : globalThis);

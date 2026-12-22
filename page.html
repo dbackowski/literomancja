@@ -101,6 +101,7 @@ h1, h2, h3 { font-family: var(--f-disp); font-weight: 800; margin: 0; text-wrap:
 .btn small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); }
 .btn:disabled { opacity: .4; cursor: default; }
 .btn.main { grid-column: 1 / -1; background: var(--gold); color: #2a1d05; border-color: var(--gold); font-family: var(--f-disp); font-size: 19px; padding: 11px; font-weight: 800; }
+.cast-row { display: grid; grid-template-columns: 3fr 1fr; gap: 8px; margin-bottom: 8px; } .cast-row .btn.main { grid-column: auto; }
 .btn.main:disabled { background: var(--bg2); color: var(--dim); border-color: var(--line); opacity: 1; }
 .btn.ghost { background: none; }
 .btn.wax { background: var(--wax); border-color: var(--wax); color: #fff; }
@@ -189,7 +190,7 @@ h1, h2, h3 { font-family: var(--f-disp); font-weight: 800; margin: 0; text-wrap:
 .ban-chip { display: inline-block; }
 .ban-chip.stamp { animation: stampin .5s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes stampin { from { transform: scale(3) rotate(-20deg); opacity: 0 } }
-body.busy .actions, body.busy .hand { opacity: .55; transition: opacity .2s; }
+body.busy .actions, body.busy .cast-row, body.busy .hand { opacity: .55; transition: opacity .2s; }
 body.noanim .tile.deal, body.noanim .tile.flip, body.noanim .tile.blotting::after, body.noanim .portrait.enter, body.noanim .ban-chip.stamp { animation: none; }
 
 /* mapa */
@@ -417,9 +418,9 @@ function renderFight() {
     return tileHTML(t, ch, cls, `data-hand="${id}" ${st} ${id === f.blot ? 'aria-disabled="true"' : ''}`);
   }).join('');
   const slots = sel.map((s, i) => tileHTML(L.tileById(run, s.id), s.ch, f.zero && f.zero.includes(s.id) ? ' zeroed' : '', `data-slot="${i}"`)).join('');
-  let calc = '', notes = '', ok = false;
+  let calc = '', notes = '', ok = false, guard = 0;
   if (sel.length) {
-    const c = L.evaluate(run, sel); ok = c.ok;
+    const c = L.evaluate(run, sel); ok = c.ok; guard = c.ok ? L.guardOf(c) + c.armor : 0;
     const formula = `${c.base} × ${L.fmt(c.mult)}${c.x !== 1 ? ' × ' + L.fmt(c.x) : ''}`;
     calc = `<div class="calc${c.ok ? '' : ' bad'}" id="calc">${U(c.w)} · ${formula} = <span class="eq">${c.dmg}</span>${c.why ? `<br><span class="why">${esc(c.why)}</span>` : ''}${(c.heal || c.armor) && c.ok ? `<br><span class="muted">${c.heal ? `+${c.heal} PŻ ` : ''}${c.armor ? `+${c.armor} pancerza` : ''}</span>` : ''}</div>`;
     notes = `<div class="notes" id="notes">${c.notes.map(n => `<span>${esc(n)}</span>`).join('')}</div>`;
@@ -442,8 +443,11 @@ function renderFight() {
     ${calc}${notes}
   </section>
   <div class="hand" id="hand">${hand}</div>
-  <div class="actions">
+  <div class="cast-row">
     <button class="btn main" id="cast" ${ok ? '' : 'disabled'}>Rzuć zaklęcie</button>
+    <button class="btn" id="guard" ${ok ? '' : 'disabled'} title="Zamiast obrażeń: pancerz (${Math.round(L.GUARD * 100)}% siły słowa). Shift+Enter">Osłoń się<small>${ok ? '⛨ ' + guard : 'Shift+Enter'}</small></button>
+  </div>
+  <div class="actions">
     <button class="btn" id="clear" ${sel.length ? '' : 'disabled'}>Cofnij<small>Backspace</small></button>
     <button class="btn" id="exch">${f.exch > 0 ? `Wymień<small>${sel.length ? 'wybrane' : 'całą rękę'} · ${f.exch}</small>` : `Przeczekaj<small>wymień${sel.length ? ' wybrane' : ''}, wróg działa</small>`}</button>
     <button class="btn" id="shuf">Tasuj<small>kolejność</small></button>
@@ -487,7 +491,7 @@ function setBar(id, cur, max) { const b = document.getElementById(id); if (!b) r
 function bump(el) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 async function spellSequence(ev) {
   const slots = $$('#slots .tile'), por = $('#portrait'), calc = $('#calc'), notes = $('#notes');
-  const tgt = FX.center(por);
+  const tgt = FX.center(ev.guard ? $('#php') : por);
   calc.className = 'calc'; notes.innerHTML = '';
   calc.innerHTML = `${U(ev.word)} · <span class="num" id="cb">0</span> × <span class="num" id="cm">…</span><span id="cxw" hidden> × <span class="num" id="cx">1</span></span> = <span class="eq num" id="cd">?</span>`;
   const cb = $('#cb'), cm = $('#cm'), cxw = $('#cxw'), cx = $('#cx'), cd = $('#cd');
@@ -521,7 +525,7 @@ async function spellSequence(ev) {
     await wait(420);
   }
   await Promise.all(flights);
-  cd.textContent = ev.dmg; bump(cd);
+  cd.textContent = ev.guard ? `${ev.dmg} → ⛨ ${ev.armorGain}` : ev.dmg; bump(cd);
   await wait(200);
 }
 
@@ -539,11 +543,11 @@ async function impactSequence(ev) {
     if (big) { FX.shake(app_, 10, K(), 450); FX.flash('rgba(224,176,79,.25)', K()); FX.banner(ev.hit >= en.hpMax * .45 ? 'Druzgocące!' : 'Arcydzieło!', 'gold', K()); }
     setBar('ehp', en.hp, en.hpMax); const t = $('#ehpt'); if (t) t.textContent = `${en.hp}/${en.hpMax}`;
     const ea = $('#earm'); if (ea) ea.hidden = true;
-  } else if (!ev.blocked) { FX.pop(p.x, p.r.top + 10, '0', 'say', K()); FX.sfx('nope'); }
+  } else if (!ev.blocked && !ev.guard) { FX.pop(p.x, p.r.top + 10, '0', 'say', K()); FX.sfx('nope'); }
   if (ev.enemyHeal) { await wait(250); FX.pop(p.x, p.r.top + 30, '„Za krótko!” +' + ev.enemyHeal, 'say', K()); setBar('ehp', en.hp, en.hpMax); const t = $('#ehpt'); if (t) t.textContent = `${en.hp}/${en.hpMax}`; }
   const hp = FX.center($('#php'));
   if (ev.heal) { FX.sfx('heal'); FX.pop(hp.x, hp.y, '+' + ev.heal, 'heal', K()); FX.burst(hp.x, hp.y, { n: 10, color: ['#5fb89f'], size: 3, speed: 2, g: -.05 }); }
-  if (ev.armorGain) { FX.shieldUp(hp.x, hp.y - 10, 44, K()); FX.pop(hp.x + 40, hp.y, '+' + ev.armorGain, 'arm', K()); }
+  if (ev.armorGain) { if (ev.guard) FX.sfx('clang'); FX.shieldUp(hp.x, hp.y - 10, ev.guard ? 56 : 44, K()); FX.pop(hp.x + 40, hp.y, (ev.guard ? '⛨ +' : '+') + ev.armorGain, 'arm', K()); }
   if (ev.heal || ev.armorGain) { updatePlayer(); }
   if (ev.reflect) { await wait(200); FX.attack('echo', por, K()); playerHit(ev.reflect, 0); }
   await wait(big ? 650 : 450);
@@ -762,6 +766,7 @@ function rulesHTML() {
     <li>Ułóż słowo z liter w ręce (dotykając płytek albo pisząc). Każda forma ze słownika jest dobra: <i>kotów</i>, <i>pisałyśmy</i>, <i>źdźbła</i>.</li>
     <li>Obrażenia = suma wartości liter × mnożnik długości. Dłuższe słowa mnożą mocniej.</li>
     <li>Po każdym zaklęciu wróg wykonuje pokazany zamiar. Pancerz chroni tylko przed najbliższym atakiem.</li>
+    <li>Zamiast atakować możesz się osłonić: słowo nie zadaje obrażeń, tylko daje pancerz (ok. ⅓ jego siły). Przydaje się przed silnym ciosem.</li>
     <li>W walce każde słowo działa raz. Kilka razy na walkę możesz wymienić litery.</li>
     <li>Po wygranej wybierasz nagrodę: talizman, ulepszenie płytki, nową literę albo leczenie. W kramie kupujesz za atrament.</li>
     <li>Każdy rozdział to mapa. Sam wybierasz drogę: walki, elity (trudniejsze, lepsze nagrody), wydarzenia, kram. Przed bossem jest czytelnia, w której odpoczniesz albo ulepszysz płytkę.</li>
@@ -935,15 +940,15 @@ function recordBest() {
   if (run.daily) b.daily = today();
   store.set(BEST, b);
 }
-async function cast() {
+async function cast(guard) {
   if (busy || !run || run.screen !== 'fight' || !sel.length) return;
   const c = L.evaluate(run, sel);
   if (!c.ok) { const sl = $('#slots'); if (sl && animOn()) { sl.classList.remove('nope'); void sl.offsetWidth; sl.classList.add('nope'); } FX.sfx('nope'); return; }
   const played = new Set(sel.map(s => s.id)), handBefore = run.fight.hand.filter(id => !played.has(id));
   const fightKey = run.fight.enemy.key;
-  const ev = L.play(run, sel); if (!ev) return;
+  const ev = L.play(run, sel, guard); if (!ev) return;
   busy = true; rush = false; ui.oracle = null; ui.scr = null; document.body.classList.add('busy');
-  checkWordAch(ev); if (ev.win) afterWin();
+  if (!guard) checkWordAch(ev); if (ev.win) afterWin();
   if (run.screen === 'end') recordBest();
   save();
   if (animOn()) {
@@ -1044,6 +1049,7 @@ app.addEventListener('click', e => {
     const h = t.closest('[data-hand]'); if (h) return addTile(+h.dataset.hand);
     const s = t.closest('[data-slot]'); if (s) { sel.splice(+s.dataset.slot, 1); return render(); }
     if (t.closest('#cast')) return cast();
+    if (t.closest('#guard')) return cast(true);
     if (t.closest('#clear')) { sel.pop(); return render(); }
     if (t.closest('#exch')) return doExchange();
     if (t.closest('#shuf')) { L.shuffle({ rng: Date.now() | 0 }, run.fight.hand); ui.prevHand = []; FX.sfx('deal'); return render(); }
@@ -1084,7 +1090,7 @@ document.addEventListener('keydown', e => {
   if (!run || run.screen !== 'fight' || ovl.innerHTML || e.ctrlKey || e.metaKey) return;
   if (busy) { rush = true; return; }
   const k = e.key.toLowerCase();
-  if (k === 'enter') { e.preventDefault(); return cast(); }
+  if (k === 'enter') { e.preventDefault(); return cast(e.shiftKey); }
   if (k === 'backspace') { e.preventDefault(); sel.pop(); return render(); }
   if (k === 'escape') { sel = []; return render(); }
   if (k.length === 1 && L.ALPHA.includes(k)) { e.preventDefault(); typeLetter(k); }
