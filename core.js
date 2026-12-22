@@ -157,7 +157,8 @@
   ];
   const penOf = run => PENS[run.pen] || PENS[0];   // starsze zapisy nie mają pola pen
 
-  // Wrogowie: pattern = zamiary po kolei; passive opisuje zasadę.
+  // Wrogowie: pattern = zamiary po kolei; passive opisuje zasadę. Zamiary poza atk/def nakładają utrudnienie (f.curse):
+  // ['cut', n] – następne słowo liczy się jak o n liter krótsze; ['end', n] – n następnych słów z zakazaną ostatnią literą zadaje połowę.
   const ENEMIES = {
     literowka: { n: 'Literówka', hp: 36, pat: [['atk', 3], ['atk', 4], ['def', 6], ['atk', 4]], pass: 'Zwykła pomyłka. Nic szczególnego.' },
     kleks: { n: 'Kleks', hp: 40, pat: [['atk', 2], ['atk', 6]], pass: 'Co turę zakleja jedną płytkę w ręce. Zaklejonej nie da się użyć.', blot: 1 },
@@ -165,10 +166,10 @@
     byk: { n: 'Byk ortograficzny', hp: 70, boss: 1, pat: [['atk', 5], ['atk', 5], ['def', 10], ['atk', 11]], pass: 'Słowa krótsze niż 4 litery nie zadają mu obrażeń.', minLen: 4 },
     cenzor: { n: 'Cenzor', hp: 60, pat: [['atk', 6], ['atk', 7], ['def', 10]], pass: 'Wybiera zakazaną literę. Słowa z nią zadają połowę obrażeń.', ban: 1 },
     echo: { n: 'Echo', hp: 55, pat: [['atk', 6], ['atk', 8]], pass: 'Odbija w ciebie 20% zadanych mu obrażeń.', reflect: 0.2 },
-    purysta: { n: 'Purysta językowy', hp: 62, pat: [['atk', 6], ['atk', 6], ['atk', 9]], pass: 'Słowa bez polskich znaków (ą ć ę ł ń ó ś ź ż) zadają o 30% mniej.', pure: 1 },
-    redaktor: { n: 'Redaktor naczelny', hp: 120, boss: 1, pat: [['atk', 8], ['def', 12], ['atk', 9], ['atk', 13]], pass: '„Za krótko!” Każde słowo krótsze niż 5 liter leczy go o 6 PŻ.', short: [5, 6] },
-    tautolog: { n: 'Tautolog', hp: 105, pat: [['atk', 9], ['atk', 11], ['def', 16]], pass: 'Nie przyjmuje słów, których użyłeś już w tej wyprawie.', runBan: 1 },
-    zecer: { n: 'Zecer', hp: 110, pat: [['atk', 10], ['atk', 12]], pass: 'Rozsypał czcionki: masz o jedną płytkę mniej w ręce.', hand: -1 },
+    purysta: { n: 'Purysta językowy', hp: 62, pat: [['atk', 6], ['end', 2], ['atk', 6], ['atk', 9]], pass: 'Słowa bez polskich znaków (ą ć ę ł ń ó ś ź ż) zadają o 30% mniej.', pure: 1 },
+    redaktor: { n: 'Redaktor naczelny', hp: 120, boss: 1, pat: [['atk', 8], ['cut', 2], ['atk', 9], ['def', 12], ['atk', 13]], pass: '„Za krótko!” Każde słowo krótsze niż 5 liter leczy go o 6 PŻ.', short: [5, 6] },
+    tautolog: { n: 'Tautolog', hp: 105, pat: [['atk', 9], ['end', 2], ['atk', 11], ['def', 16]], pass: 'Nie przyjmuje słów, których użyłeś już w tej wyprawie.', runBan: 1 },
+    zecer: { n: 'Zecer', hp: 110, pat: [['atk', 10], ['atk', 12], ['cut', 2]], pass: 'Rozsypał czcionki: masz o jedną płytkę mniej w ręce.', hand: -1 },
     grafoman: { n: 'Grafoman', hp: 110, pat: [['atk', 6]], pass: 'Rozpisuje się: każdy jego atak jest o 2 silniejszy od poprzedniego.', rage: 2 },
     przecinek: { n: 'Przecinek', hp: 32, pat: [['atk', 2, 2], ['atk', 2, 2], ['def', 5]], pass: 'Wtrąca się: każdy jego atak trafia dwa razy.' },
     anglicyzm: { n: 'Anglicyzm', hp: 58, pat: [['atk', 7], ['atk', 7], ['def', 10]], pass: '„Sorry, nie rozumiem.” Słowa z polskimi znakami (ą ć ę ł ń ó ś ź ż) zadają o 30% mniej.', anti: 1 },
@@ -227,7 +228,7 @@
     run.row = r; run.col = c; run.visited.push([r, c]);
     const t = mapNode(run).type;
     run.fight = null; run.offer = null; run.shop = null; run.event = null;
-    if (t === 'shop') { run.shop = makeShop(run); run.screen = 'shop'; }
+    if (t === 'shop') { run.rolls = 0; run.shop = makeShop(run); run.screen = 'shop'; }
     else if (t === 'event') startEvent(run, pickEvent(run));
     else if (t === 'rest') startEvent(run, 'czytelnia');
     else startFight(run);
@@ -289,6 +290,7 @@
   function intent(run) {
     const f = run.fight, E = ENEMIES[f.enemy.key], s = f.enemy.atkS || 1; const [t, v, n] = E.pat[f.enemy.step % E.pat.length];
     if (f.silenced) return { t: 'skip', v: 0, n: 1 };
+    if (t === 'cut' || t === 'end') return { t, v, n: 1 };
     return { t, v: Math.round((t === 'atk' ? v + f.enemy.rage : v) * s), n: n || 1 };
   }
 
@@ -299,7 +301,7 @@
     const w = selWord(run, sel), L = w.length;
     const c = { w, L, base: 0, mult: LEN_MULT[Math.min(L, MAXLEN)] || 0, x: 1, heal: 0, armor: 0, notes: [], steps: [], ok: false, why: '' };
     // steps: przebieg liczenia do animacji (litery, mnożnik długości, talizmany, wróg)
-    let fire = 0;
+    const c0 = c.mult; let fire = 0;
     sel.forEach((s, i) => {
       const t = tileById(run, s.id); let v = t.ch === '?' ? 0 : VAL[s.ch] || 0;
       if (t.mod === 'gold') v *= has(run, 'alchemik') ? 5 : 3;
@@ -314,6 +316,10 @@
     const snap = (src, n0) => { if (c.notes.length > n0) c.steps.push({ t: 'mod', src, text: c.notes[c.notes.length - 1], base: c.base, mult: c.mult, x: c.x }); };
     for (const id of run.talismans) { const n0 = c.notes.length; TAL[id].score && TAL[id].score(c, run, f); snap(id, n0); }
     let n0 = c.notes.length;
+    const cu = f && f.curse;
+    if (cu && cu.t === 'cut') { const less = c0 - (LEN_MULT[Math.max(2, Math.min(L, MAXLEN) - cu.v)] || 0); if (less > 0) { c.mult -= less; c.notes.push(`Skrót −${fmt(less)} mn.`); snap('enemy', n0); } }
+    if (cu && cu.t === 'end' && w.endsWith(cu.ch)) { c.x *= 0.5; c.notes.push(`Zakaz „-${cu.ch}” ×0,5`); snap('enemy', n0); }
+    n0 = c.notes.length;
     if (E.minLen && L < E.minLen) { c.x = 0; c.notes.push('Byk: za krótkie'); snap('enemy', n0); }
     n0 = c.notes.length;
     if (E.ban && w.includes(f.ban)) { c.x *= 0.5; c.notes.push(`Cenzor ×0,5`); snap('enemy', n0); }
@@ -361,6 +367,7 @@
     if (c.L >= 6 && has(run, 'kolekcjoner') && !run.collected.includes(c.w)) { run.collected.push(c.w); run.collect++; }
     f.used.push(c.w); if (!run.usedRun.includes(c.w)) run.usedRun.push(c.w);
     f.words++; f.last = c.w; f.power = 0;
+    if (f.curse && --f.curse.left <= 0) f.curse = null;
     for (const s of sel) { f.hand.splice(f.hand.indexOf(s.id), 1); f.discard.push(s.id); }
     f.log.push(guard ? `${c.w.toUpperCase()}: osłona, +${c.armor} pancerza.` : `${c.w.toUpperCase()}: ${hit} obrażeń${blocked ? ` (${blocked} zablokował pancerz)` : ''}.`);
     if (en.hp <= 0) { ev.win = true; winFight(run); return ev; }
@@ -378,6 +385,8 @@
       if (E.rage) en.rage += E.rage;
     }
     else if (it.t === 'def') { en.armor = it.v; ev.enemyArmor = it.v; }
+    else if (it.t === 'cut') { f.curse = { t: 'cut', v: it.v, left: 1 }; f.log.push(`${E.n}: następne słowo liczy się jak o ${it.v} litery krótsze.`); }
+    else if (it.t === 'end') { f.curse = { t: 'end', ch: pick(run, [...'aeiyo']), left: it.v }; f.log.push(`${E.n}: zakazana końcówka -${f.curse.ch}.`); }
     f.armor = 0; en.step++; f.turn++;
     if (E.shrink && f.turn % 2 === 0 && handSize(run, f) > 5) { f.shrunk++; ev.shrink = true; f.log.push('Biała kartka zabrała ci jedną płytkę z ręki.'); }
     if (run.hp <= 0) { ev.lose = true; lose(run); return; }
@@ -483,10 +492,17 @@
     items.push({ t: 'heal', n: 15, price: 12, again: true });
     return items;
   }
+  // Nowa oferta w Kramie; każda kolejna w tej samej wizycie jest droższa.
+  const rerollPrice = run => 8 + 4 * (run.rolls || 0);
+  function reroll(run) {
+    const p = rerollPrice(run); if (run.screen !== 'shop' || run.ink < p) return false;
+    run.ink -= p; run.rolls = (run.rolls || 0) + 1; run.shop = makeShop(run); return true;
+  }
   // Zastosuj nagrodę. Dla mod/remove potrzebny wybór płytki: tileIds. Talizman przy pełnym komplecie: tileIds[0] = talizman do oddania.
   function apply(run, o, tileIds) {
     if (o.t === 'tal') { if (has(run, o.id)) return false; if (run.talismans.length >= TAL_MAX) { const k = run.talismans.indexOf(tileIds && tileIds[0]); if (k < 0) return false; run.talismans.splice(k, 1); } run.talismans.push(o.id); }
     else if (o.t === 'mod') { const t = tileById(run, tileIds[0]); if (!t) return false; t.mod = o.mod; }
+    else if (o.t === 'copy') { const t = tileById(run, tileIds[0]); if (!t || run.ink < o.ink) return false; run.ink -= o.ink; run.bag.push({ id: run.nextId++, ch: t.ch, mod: t.mod }); }
     else if (o.t === 'tile') run.bag.push({ id: run.nextId++, ch: o.ch, mod: null });
     else if (o.t === 'remove') { if (run.bag.length - tileIds.length < 20) return false; run.bag = run.bag.filter(t => !tileIds.includes(t.id)); }
     else if (o.t === 'heal') run.hp = Math.min(run.hpMax, run.hp + o.n);
@@ -506,6 +522,8 @@
   // ---------- wydarzenia ----------
   // choice: { label, desc, can(run, ev) -> bool, go(run, ev, input) -> { text, pick?, input? } }
   const CONTEST = [[['ż'], 7], [['ó'], 8], [['ś', 'ć'], 5], [['rz', 'ó'], 6], [['ź'], 5], [['ę', 'ą'], 6], [['ch', 'ł'], 6], [['sz', 'cz'], 7], [['ń'], 7], [['dź'], 5]];
+  const ANAGRAMS = ['atrament', 'zakładka', 'kronika', 'opowieść', 'rękopis', 'czcionka', 'poemat', 'okładka', 'zeszyt', 'kałamarz', 'wiersz', 'przypis', 'słownik', 'legenda', 'biblioteka'];
+  const sorted = w => [...w].sort().join('');
   const randTal = run => { const fr = freeTalismans(run); return fr.length ? pick(run, fr) : null; };
   const EVENTS = {
     antykwariat: { n: 'Antykwariat', art: 'shelf', text: 'Między regałami pełnymi pożółkłych tomów siedzi antykwariusz. „Każda rzecz ma swoją cenę. Albo swój zamiennik.”',
@@ -564,6 +582,42 @@
           go(r) { if (rnd(r) < 0.5) { r.hpMax += 10; r.hp += 10; return { text: 'Wygrywasz! +10 maks. PŻ.', good: 1, ach: 'kosci' }; } r.hp -= 10; return { text: 'Przegrywasz. −10 PŻ.' }; } },
         { label: 'Odejdź', desc: '', go: () => ({ text: 'Hazardzista wzrusza ramionami.' }) },
       ] },
+    sfinks: { n: 'Sfinks z rozsypanką', art: 'sphinx', text: 'Drogę zagradza sfinks. Rozrzuca na piasku litery i mruży oczy. „Złóż je z powrotem, a przejdziesz z nagrodą.”',
+      setup(r) { const w = pick(r, ANAGRAMS); let s; do s = shuffle(r, [...w]).join(''); while (s === w); return { letters: s }; },
+      choices: [
+        { label: 'Złóż słowo', desc: 'Jedna próba, trzeba użyć wszystkich liter. Nagroda: ● 25 i ognista płytka. Pomyłka: −5 PŻ.', input: true, can: r => r.hp > 5,
+          go(r, e, w) {
+            w = (w || '').trim().toLowerCase();
+            if (sorted(w) === sorted(e.data.letters) && G.dict && G.dict.has(w)) { r.ink += 25; return { text: `„${w.toUpperCase()}”. Sfinks mruczy: brawo! Dostajesz ● 25 i ognistą płytkę.`, pick: { t: 'mod', mod: 'fire' } }; }
+            r.hp -= 5; return { text: `„${w.toUpperCase() || '…'}” – sfinks kręci głową i macha łapą. −5 PŻ.` };
+          } },
+        { label: 'Obejdź sfinksa', desc: 'Bez zagadek.', go: () => ({ text: 'Sfinks ziewa i zagrzebuje litery w piasku.' }) },
+      ] },
+    drukarnia: { n: 'Nocna drukarnia', art: 'press', text: 'W opuszczonej drukarni prasa pracuje sama. Kaszty pełne czcionek czekają na czyjąś rękę.',
+      choices: [
+        { label: 'Odbij płytkę', desc: 'Za ● 15 dodaj do worka kopię wybranej płytki (razem z ulepszeniem).', can: r => r.ink >= 15, go: () => ({ text: 'Prasa sapie i czeka na wzór.', pick: { t: 'copy', ink: 15 } }) },
+        { label: 'Zabierz kamienne matryce', desc: '−6 PŻ. Dwie losowe zwykłe płytki stają się kamienne.', can: r => r.hp > 6,
+          go(r) { r.hp -= 6; const c = shuffle(r, r.bag.filter(t => !t.mod && t.ch !== '?' && t.ch !== '#')).slice(0, 2); c.forEach(t => (t.mod = 'stone')); return { text: `Matryce ważą swoje, ale się przydadzą. Kamienne: ${c.map(t => t.ch.toUpperCase()).join(', ')}.`, good: 1 }; } },
+        { label: 'Odejdź', desc: '', go: () => ({ text: 'Za plecami prasa stuka dalej.' }) },
+      ] },
+    ogrod: { n: 'Ogród słów', art: 'tree', text: 'Na gałęziach zamiast liści szeleszczą litery. Kilka dojrzałych leży już w trawie.',
+      choices: [
+        { label: 'Zjedz owoc', desc: 'Lecz 15 PŻ.', go(r) { const h0 = r.hp; r.hp = Math.min(r.hpMax, r.hp + 15); return { text: `Smakuje jak dobrze postawiony przecinek. Odzyskujesz ${r.hp - h0} PŻ.` }; } },
+        { label: 'Podlej płytkę', desc: 'Wybrana płytka staje się zielona.', go: () => ({ text: 'Litera wypuszcza listek.', pick: { t: 'mod', mod: 'heal' } }) },
+        { label: 'Zerwij dziką literę', desc: 'Do worka trafia losowa litera z ogonkiem lub kreską.', go(r) { const ch = pick(r, [...DIAC]); r.bag.push({ id: r.nextId++, ch, mod: null }); return { text: `Zrywasz ${ch.toUpperCase()}. Jeszcze drży od wiatru.`, good: 1 }; } },
+      ] },
+    list: { n: 'Zagubiony list', art: 'letter', text: 'Na ścieżce leży zalakowany list. Adres rozmył deszcz, ale w środku coś wyraźnie brzęczy.',
+      choices: [
+        { label: 'Odnieś na pocztę', desc: 'Znaleźne: losowy zwój.', can: r => r.scrolls.length < SCROLL_MAX, go(r) { const k = pick(r, Object.keys(SCROLLS)); r.scrolls.push(k); return { text: `Urzędnik wręcza ci znaleźne: ${SCROLLS[k].n}.` }; } },
+        { label: 'Złam pieczęć', desc: 'Pół na pół: ● 35 albo kleks w worku.', go(r) { if (rnd(r) < 0.5) { r.ink += 35; return { text: 'W kopercie jest zaliczka za niewydany tom: ● 35.', good: 1 }; } r.bag.push({ id: r.nextId++, ch: '#', mod: null }); return { text: 'Z koperty chlusta tusz. Do worka trafia kleks.' }; } },
+        { label: 'Zostaw list', desc: '', go: () => ({ text: 'Ktoś na pewno po niego wróci.' }) },
+      ] },
+    lombard: { n: 'Lombard metafor', art: 'scales', text: '„Kupię wszystko, co ma znaczenie” – głosi szyld. Za ladą kołysze się waga.',
+      choices: [
+        { label: 'Zastaw trochę zdrowia', desc: '−6 maks. PŻ, +● 35.', can: r => r.hpMax > 30, go(r) { r.hpMax -= 6; r.hp = Math.min(r.hp, r.hpMax); r.ink += 35; return { text: 'Szalka opada. −6 maks. PŻ, ale w kieszeni ● 35.' }; } },
+        { label: 'Sprzedaj talizman', desc: 'Oddaj losowy talizman za ● 40.', can: r => r.talismans.length > 0, go(r) { const k = pick(r, r.talismans); r.talismans.splice(r.talismans.indexOf(k), 1); r.ink += 40; return { text: `${TAL[k].n} znika pod ladą. Na blacie ląduje ● 40.` }; } },
+        { label: 'Odejdź', desc: '', go: () => ({ text: 'Dzwonek nad drzwiami brzęczy na pożegnanie.' }) },
+      ] },
     czytelnia: { n: 'Czytelnia', art: 'book', rest: 1, text: 'Cicha czytelnia przed ostatnim starciem rozdziału. Lampa, fotel i trochę czasu.',
       choices: [
         { label: 'Odpocznij', desc: r => `Lecz ${Math.round(penOf(r).rest * 100)}% maks. PŻ.`, go(r) { const h = Math.round(r.hpMax * penOf(r).rest), h0 = r.hp; r.hp = Math.min(r.hpMax, r.hp + h); return { text: `Odzyskujesz ${r.hp - h0} PŻ.` }; } },
@@ -599,6 +653,6 @@
     if (o.t === 'ink') return { title: `+${o.n} atramentu`, text: 'Do wydania w kramie.', kind: 'Atrament' };
   }
 
-  G.LM = { PENS, GUARD, guardOf, SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
+  G.LM = { reroll, rerollPrice, PENS, GUARD, guardOf, SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
     advance, apply, describe, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
 })(typeof window !== 'undefined' ? window : globalThis);

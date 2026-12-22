@@ -426,7 +426,9 @@ function renderFight() {
     calc = `<div class="calc${c.ok ? '' : ' bad'}" id="calc">${U(c.w)} · ${formula} = <span class="eq">${c.dmg}</span>${c.why ? `<br><span class="why">${esc(c.why)}</span>` : ''}${(c.heal || c.armor) && c.ok ? `<br><span class="muted">${c.heal ? `+${c.heal} PŻ ` : ''}${c.armor ? `+${c.armor} pancerza` : ''}</span>` : ''}</div>`;
     notes = `<div class="notes" id="notes">${c.notes.map(n => `<span>${esc(n)}</span>`).join('')}</div>`;
   } else calc = `<div class="calc muted small" id="calc">Suma wartości liter × mnożnik długości (3 l. ×1 · 4 ×1,5 · 5 ×2 · 6 ×2,5 · 7 ×3 · 8 ×4)</div><div class="notes" id="notes"></div>`;
-  const intentTxt = it.t === 'skip' ? '… Oniemiały: pominie najbliższą turę' : it.t === 'atk' ? (it.n > 1 ? `⚔ Zaatakuje ${it.n}× za ${it.v}` : `⚔ Zaatakuje za ${it.v}`) : `⛨ Osłoni się (${it.v} pancerza)`;
+  const cu = f.curse;
+  if (cu) pass += `<br><b>${cu.t === 'cut' ? `✂ Następne słowo liczy się jak o ${cu.v} litery krótsze.` : `✎ Słowa na „-${cu.ch}” zadają połowę obrażeń (jeszcze ${cu.left === 1 ? '1 słowo' : cu.left + ' słowa'}).`}</b>`;
+  const intentTxt = it.t === 'cut' ? `✂ Skróci twoje następne słowo o ${it.v} litery` : it.t === 'end' ? `✎ Zakaże jednej końcówki na ${it.v} słowa` : it.t === 'skip' ? '… Oniemiały: pominie najbliższą turę' : it.t === 'atk' ? (it.n > 1 ? `⚔ Zaatakuje ${it.n}× za ${it.v}` : `⚔ Zaatakuje za ${it.v}`) : `⛨ Osłoni się (${it.v} pancerza)`;
   const enter = ui.enter;
   app.innerHTML = `${topBar()}
   <section class="enemy${E.boss || en.elite ? ' boss' : ''}" id="enemy">
@@ -568,6 +570,11 @@ async function enemySequence(ev) {
   const f = run.fight, por = $('#portrait'), key = f.enemy.key;
   await wait(200);
   if (it.t === 'skip') { const p = FX.center(por); FX.pop(p.x, p.y, 'Ćśś…', 'say', K()); await wait(500); }
+  else if (it.t === 'cut' || it.t === 'end') {
+    const p = FX.center(por), cu = f.curse; FX.sfx('scribble');
+    FX.anim(por, [{ transform: 'none' }, { transform: 'scale(1.1) rotate(-5deg)' }, { transform: 'none' }], { duration: 450 }, K());
+    FX.pop(p.x, p.y, it.t === 'cut' ? '✂ Skracam!' : `✎ Żadnych „-${cu.ch}”!`, 'say', K()); await wait(750);
+  }
   else if (it.t === 'atk') {
     const hits = ev.hits || [{ taken: ev.taken, absorbed: ev.absorbed || 0 }];
     for (const h of hits) { await FX.attack(key, por, K()); playerHit(h.taken, h.absorbed); await wait(hits.length > 1 ? 220 : 0); }
@@ -640,6 +647,11 @@ const EV_ART = {
   drop: '<path d="M60 10 C76 34 90 50 90 70 A30 30 0 0 1 30 70 C30 50 44 34 60 10Z" fill="#79a7e8"/><rect x="40" y="62" width="30" height="36" rx="2" fill="#d24a3a" transform="rotate(-12 55 80)"/><rect x="44" y="66" width="22" height="28" fill="#efe5cf" transform="rotate(-12 55 80)"/>',
   needle: '<rect x="22" y="34" width="62" height="70" rx="4" fill="#6b4a3a"/><rect x="28" y="40" width="50" height="58" rx="2" fill="#efe5cf"/><path d="M96 10 L56 74" stroke="#c4c9d3" stroke-width="4" stroke-linecap="round"/><path d="M56 74 C40 90 70 96 60 110" stroke="#d24a3a" stroke-width="2.5" fill="none"/>',
   ink: '<path d="M32 50 H88 L84 100 C84 106 36 106 36 100Z" fill="#2c2440"/><rect x="40" y="38" width="40" height="14" rx="3" fill="#3a2f52"/><ellipse cx="60" cy="40" rx="18" ry="5" fill="#0d0b12"/><circle cx="54" cy="76" r="5" fill="#fff"/><circle cx="68" cy="76" r="5" fill="#fff"/><circle cx="55" cy="77" r="2.4" fill="#0d0b12"/><circle cx="69" cy="77" r="2.4" fill="#0d0b12"/><path d="M66 24 C80 6 98 8 104 14 C96 18 84 26 70 38Z" fill="#efe5cf"/>',
+  sphinx: '<path d="M14 100 V78 C14 66 26 62 42 62 H74 V100Z" fill="#c2913a"/><path d="M58 24 H96 L104 70 H50Z" fill="#8a6620"/><path d="M64 30 H90 V54 C90 64 84 68 77 68 C70 68 64 64 64 54Z" fill="#e0b04f"/><path d="M69 44 H74 M80 44 H85 M72 58 H82" stroke="#2a1d05" stroke-width="3" stroke-linecap="round"/><rect x="66" y="88" width="38" height="12" rx="5" fill="#e0b04f"/><rect x="8" y="100" width="104" height="6" rx="2" fill="#5c4210"/>',
+  press: '<rect x="22" y="14" width="76" height="10" rx="3" fill="#6d5a8f"/><rect x="26" y="20" width="9" height="82" fill="#4b3d68"/><rect x="85" y="20" width="9" height="82" fill="#4b3d68"/><rect x="55" y="22" width="10" height="28" fill="#c2913a"/><path d="M60 34 H108" stroke="#e0b04f" stroke-width="5" stroke-linecap="round"/><rect x="38" y="50" width="44" height="10" rx="2" fill="#8a6620"/><rect x="38" y="72" width="44" height="8" fill="#efe5cf"/><rect x="20" y="80" width="80" height="10" rx="2" fill="#6d5a8f"/>',
+  tree: '<path d="M60 106 V58 M60 76 L42 58 M60 70 L80 52" stroke="#8a6620" stroke-width="8" stroke-linecap="round" fill="none"/><circle cx="60" cy="36" r="24" fill="#3f8a75"/><circle cx="36" cy="50" r="17" fill="#5fb89f"/><circle cx="85" cy="48" r="17" fill="#5fb89f"/><g font-family="Alegreya, serif" font-weight="800" font-size="18" fill="#efe5cf" text-anchor="middle"><text x="60" y="42">Ą</text><text x="36" y="56">ś</text><text x="85" y="54">ż</text></g><rect x="28" y="104" width="64" height="5" rx="2" fill="#5c4210"/>',
+  letter: '<rect x="16" y="30" width="88" height="62" rx="4" fill="#efe5cf"/><path d="M16 34 L60 66 L104 34" stroke="#a8987a" stroke-width="4" fill="none"/><path d="M16 90 L48 58 M104 90 L72 58" stroke="#a8987a" stroke-width="3"/><circle cx="60" cy="66" r="12" fill="#d24a3a"/><text x="60" y="72" text-anchor="middle" font-family="Alegreya, serif" font-weight="800" font-size="16" fill="#ffd2b0">L</text>',
+  scales: '<path d="M60 18 V96 M22 34 H98" stroke="#c2913a" stroke-width="6" stroke-linecap="round"/><path d="M22 34 L10 66 H34Z M98 34 L86 58 H110Z" fill="none" stroke="#a8987a" stroke-width="2"/><path d="M8 66 H36 C34 78 10 78 8 66Z M84 58 H112 C110 70 86 70 84 58Z" fill="#e0b04f"/><rect x="38" y="94" width="44" height="9" rx="3" fill="#8a6620"/><circle cx="60" cy="18" r="6" fill="#e0b04f"/>',
   lyre: '<path d="M36 100 C20 70 28 30 44 18 M84 100 C100 70 92 30 76 18" stroke="#e0b04f" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="32" y="94" width="56" height="10" rx="4" fill="#c2913a"/><path d="M48 36 V96 M60 32 V96 M72 36 V96" stroke="#efe5cf" stroke-width="2"/><rect x="40" y="30" width="40" height="7" rx="3" fill="#c2913a"/>',
   dice: '<rect x="14" y="40" width="46" height="46" rx="8" fill="#efe5cf" transform="rotate(-12 37 63)"/><text x="37" y="74" text-anchor="middle" font-family="Alegreya Sans, sans-serif" font-weight="800" font-size="28" fill="#2a2233" transform="rotate(-12 37 63)">Ź</text><rect x="58" y="30" width="46" height="46" rx="8" fill="#e0b04f" transform="rotate(10 81 53)"/><text x="81" y="64" text-anchor="middle" font-family="Alegreya Sans, sans-serif" font-weight="800" font-size="28" fill="#2a2233" transform="rotate(10 81 53)">A</text>',
   book: '<path d="M14 34 Q37 24 60 34 Q83 24 106 34 V96 Q83 86 60 96 Q37 86 14 96Z" fill="#efe5cf"/><path d="M60 34 V96" stroke="#a8987a" stroke-width="2"/><path d="M24 46 h26 M24 56 h28 M24 66 h22 M70 46 h26 M70 56 h22 M70 66 h26" stroke="#a8987a" stroke-width="2"/><path d="M92 8 v20" stroke="#e0b04f" stroke-width="3"/><ellipse cx="92" cy="8" rx="4" ry="7" fill="#ee7a36"/>',
@@ -648,6 +660,7 @@ function renderEvent() {
   const e = run.event, E = L.EVENTS[e.id], intro = ui.evIntro; ui.evIntro = false;
   let task = '';
   if (e.id === 'konkurs') task = `<div class="task">Zadanie: słowo z co najmniej <b>${e.data.min} liter</b>, zawierające: <b>${e.data.need.map(U).join(' i ')}</b>.</div>`;
+  if (e.id === 'sfinks') task = `<div class="task">Rozsypane litery: <b>${[...e.data.letters].map(U).join(' ')}</b></div>`;
   const choices = E.choices.map((c, i) => {
     const can = !c.can || c.can(run, e), done = !!e.result;
     if (c.input && !done) return `<div class="card" ${can ? '' : 'aria-disabled="true"'}><span class="k"><span>Wybór</span></span><h3>${esc(c.label)}</h3><p>${esc(c.desc)}</p>
@@ -667,7 +680,7 @@ function submitEvent(i, input) {
   if (input == null) { const inp = $('#evword'); input = inp ? inp.value : ''; }
   const res = L.eventChoose(run, i, input); if (!res) return;
   if (res.ach) unlockAch(res.ach);
-  const good = /Wygrywasz|brawo|Dostajesz|Odzyskujesz|wręcza|tkwi|Złocone|uczy|dodaje|Wyciągasz/.test(res.text);
+  const good = res.good || /Wygrywasz|brawo|Dostajesz|Odzyskujesz|wręcza|tkwi|Złocone|uczy|dodaje|Wyciągasz/.test(res.text);
   if (animOn()) { if (good) { FX.sfx('win'); const a = FX.center($('.event-art')); FX.burst(a.x, a.y, { n: 30, color: ['#e0b04f', '#efe5cf', '#5fb89f'], size: 4, speed: 5 }); } else FX.sfx('tick', 0); }
   res.bad = !good && /−|Przegrywasz|kręci/.test(res.text);
   save();
@@ -696,6 +709,7 @@ function renderShop() {
   <div class="screen-h"><span class="lbl">Kram introligatora</span><h2>Wydaj atrament</h2>
   <p class="muted" style="margin:0">Masz ● ${run.ink}. Możesz kupić kilka rzeczy.</p></div>
   <div class="cards">${run.shop.map((o, i) => optCard(o, i, o.price)).join('')}</div>
+  <button class="btn" id="reroll" ${run.ink >= L.rerollPrice(run) ? '' : 'disabled'}>Nowa oferta · ● ${L.rerollPrice(run)}<small>wymienia cały towar, każda następna droższa</small></button>
   <button class="btn main" id="leave">Ruszaj dalej</button>`;
 }
 function shareText() {
@@ -777,7 +791,7 @@ function rulesHTML() {
   return `<div class="rules"><b>Zasady</b><ol>
     <li>Ułóż słowo z liter w ręce (dotykając płytek albo pisząc). Każda forma ze słownika jest dobra: <i>kotów</i>, <i>pisałyśmy</i>, <i>źdźbła</i>.</li>
     <li>Obrażenia = suma wartości liter × mnożnik długości. Dłuższe słowa mnożą mocniej.</li>
-    <li>Po każdym zaklęciu wróg wykonuje pokazany zamiar. Pancerz chroni tylko przed najbliższym atakiem.</li>
+    <li>Po każdym zaklęciu wróg wykonuje pokazany zamiar. Pancerz chroni tylko przed najbliższym atakiem. Niektórzy wrogowie zamiast atakować utrudniają: skracają następne słowo (✂) albo zakazują końcówki (✎).</li>
     <li>Zamiast atakować możesz się osłonić: słowo nie zadaje obrażeń, tylko daje pancerz (ok. ⅓ jego siły). Przydaje się przed silnym ciosem.</li>
     <li>W walce każde słowo działa raz. Kilka razy na walkę możesz wymienić litery.</li>
     <li>Po wygranej wybierasz nagrodę: talizman, ulepszenie płytki, nową literę albo leczenie. W kramie kupujesz za atrament.</li>
@@ -821,7 +835,7 @@ function pickTalisman(o, done) {
 // wybór płytki z worka do ulepszenia lub usunięcia
 function pickTiles(o, done, cancel) {
   const n = o.t === 'remove' ? o.n : 1, chosen = [];
-  const title = o.t === 'remove' ? `Wybierz ${n > 1 ? n + ' płytki' : 'płytkę'} do wyrzucenia` : `Wybierz płytkę: ${L.MODS[o.mod].n.toLowerCase()} (${L.MODS[o.mod].d.toLowerCase()})`;
+  const title = o.t === 'copy' ? `Wybierz płytkę do odbicia (● ${o.ink})` : o.t === 'remove' ? `Wybierz ${n > 1 ? n + ' płytki' : 'płytkę'} do wyrzucenia` : `Wybierz płytkę: ${L.MODS[o.mod].n.toLowerCase()} (${L.MODS[o.mod].d.toLowerCase()})`;
   const draw = () => showOverlay(`<h3>${esc(title)}</h3>${bagHTML(sortedBag().filter(t => o.t === 'remove' || (t.ch !== '?' && t.ch !== '#')), true, chosen)}
     <div class="actions" style="grid-template-columns:1fr 1fr"><button class="btn" data-cancel>Anuluj</button><button class="btn main" style="grid-column:auto" data-ok ${chosen.length === n ? "" : "disabled"}>Gotowe${n > 1 ? ` (${chosen.length}/${n})` : ""}</button></div>`, e => {
     const p = e.target.closest('[data-pick]');
@@ -1100,6 +1114,7 @@ app.addEventListener('click', e => {
     const c = t.closest('[data-opt]');
     if (c && !c.disabled) { const o = run.shop[+c.dataset.opt]; if (run.ink < o.price) return;
       return chooseOffer(o, () => { run.ink -= o.price; if (o.t === 'remove') { run.removePrice += 5; o.price = run.removePrice; } else if (!o.again) o.sold = true; save(); render(); }); }
+    if (t.closest('#reroll')) { if (L.reroll(run)) { FX.sfx('deal'); save(); render(); } return; }
     if (t.closest('#leave')) return goNext();
   }
   if (run.screen === 'end') {

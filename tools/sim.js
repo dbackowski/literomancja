@@ -13,7 +13,7 @@ for(let k=0;k<N;k++){const run=LM.newRun('s'+k,false,process.argv[5],+process.ar
   if(run.screen==='fight'){if(run.fight.turn===0&&run.scrolls.length&&run.fight.enemy.hp>40){LM.useScroll(run,0);if(run.screen!=='fight')continue;}let b=bestMove(run);ft++;
    if((!b||b.dmg<8)&&run.fight.exch>0){LM.exchange(run,[]);continue;}
    if(!b){LM.exchange(run,[]);continue;}  // bez wymian: Przeczekaj
-   const it=LM.intent(run),inc=it.t==='atk'?it.v*it.n:0,en=run.fight.enemy,pat=LM.ENEMIES[en.key].pat.filter(p=>p[0]==='atk'),avgAtk=pat.reduce((a,p)=>a+p[1]*(p[2]||1),0)/pat.length*(en.atkS||1);
+   const it=LM.intent(run),inc=it.t==='atk'?it.v*it.n:0,en=run.fight.enemy,pat=LM.ENEMIES[en.key].pat.filter(p=>p[0]==='atk'),avgAtk=pat.reduce((a,p)=>a+p[1]*(p[2]||1),0)/pat.length*(en.atkS||1)+en.rage;
    const guard=b.dmg<en.hp+en.armor&&inc>0&&(inc>avgAtk*1.2||inc>=run.hp*0.4);  // Osłona przed silniejszym niż zwykle atakiem albo gdy grozi śmierć
    dmgs.push(b.dmg);LM.play(run,b.sel,guard);if(run.screen!=='fight'){turns.push([run.chapter,ft]);ft=0;}}
   else if(run.screen==='reward'){const o=run.offer.find(o=>o.t==='tal'&&run.talismans.length<6)||run.offer.find(o=>o.t!=='tal')||run.offer[0];
