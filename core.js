@@ -140,7 +140,7 @@
   const SCROLL_MAX = 3;
   const CLASSES = {
     kaligrafia: { n: 'Kaligrafia', d: 'Zrównoważony początek. Ognista płytka w worku i Zwój mocy.', hp: 56, tal: [], mods: { fire: 1 }, scrolls: ['moc'] },
-    poezja: { n: 'Poezja', d: 'Talizman Rymopis, więcej samogłosek i Zwój tasowania.', hp: 60, tal: ['rymopis'], extra: 'aeoi', scrolls: ['tasowanie'] },
+    poezja: { n: 'Poezja', d: 'Talizman Rymopis, więcej samogłosek, dwie zielone płytki (leczą) i Zwój tasowania.', hp: 60, tal: ['rymopis'], extra: 'aeoi', mods: { heal: 2 }, scrolls: ['tasowanie'] },
     gramatyka: { n: 'Gramatyka', d: 'Odmiana to broń. Talizman Dopełniacz, dodatkowe Ó i W, więcej życia.', hp: 66, tal: ['dopelniacz'], extra: 'ów', scrolls: [] },
     alchemia: { n: 'Alchemia', d: 'Talizman Alchemik i trzy złote płytki (×5 wartości).', hp: 58, tal: ['alchemik'], mods: { gold: 3 }, scrolls: ['leczenie'], lock: 'byk' },
   };
