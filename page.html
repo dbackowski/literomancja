@@ -291,6 +291,7 @@ body.noanim .tile.deal, body.noanim .tile.flip, body.noanim .tile.blotting::afte
 .icon-btn svg { width: 18px; height: 18px; display: block; }
 .top-btns { display: flex; gap: 6px; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pens { display: grid; gap: 6px; }
 .seg .btn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 380px) { .actions { grid-template-columns: repeat(2, 1fr); } .hp .bar { width: 64px; } }
@@ -384,7 +385,7 @@ function topBar() {
   const f = run.fight;
   const tals = run.talismans.map(id => `<button class="tal" data-tal="${id}" aria-pressed="${ui.tal === id}">${esc(L.TAL[id].n)}</button>`).join('');
   const top = `<div class="top">
-    <div class="where">${esc(ch.n)}${run.daily ? ' <span class="muted small">· wyprawa dnia</span>' : ''}</div>
+    <div class="where">${esc(ch.n)}${run.daily ? ' <span class="muted small">· wyprawa dnia</span>' : ''}${run.pen ? ` <span class="muted small">· ${L.PENS[run.pen].n}</span>` : ''}</div>
     <div class="top-btns"><button class="icon-btn" id="snd" aria-label="${settings.sound ? 'Wyłącz dźwięk' : 'Włącz dźwięk'}" title="Dźwięk">${SPEAKER(settings.sound)}</button><button class="menu-btn" id="menu">Menu</button></div>
     <div class="path" aria-hidden="true">${path}</div>
     <div class="res" style="grid-column:1/-1">
@@ -651,7 +652,7 @@ function renderEvent() {
     const can = !c.can || c.can(run, e), done = !!e.result;
     if (c.input && !done) return `<div class="card" ${can ? '' : 'aria-disabled="true"'}><span class="k"><span>Wybór</span></span><h3>${esc(c.label)}</h3><p>${esc(c.desc)}</p>
       <div class="inrow"><input id="evword" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="15" aria-label="Twoje słowo" placeholder="twoje słowo"><button class="btn main" style="grid-column:auto;font-size:16px;padding:8px 14px" data-evin="${i}">Zgłoś</button></div></div>`;
-    return `<button class="card" data-ev="${i}" ${can && !done ? '' : 'disabled'}${done && e.choice === i ? ' style="border-color:var(--gold);opacity:1"' : ''}><span class="k"><span>Wybór</span></span><h3>${esc(c.label)}</h3>${c.desc ? `<p>${esc(c.desc)}</p>` : ''}</button>`;
+    return `<button class="card" data-ev="${i}" ${can && !done ? '' : 'disabled'}${done && e.choice === i ? ' style="border-color:var(--gold);opacity:1"' : ''}><span class="k"><span>Wybór</span></span><h3>${esc(c.label)}</h3>${c.desc ? `<p>${esc(typeof c.desc === 'function' ? c.desc(run) : c.desc)}</p>` : ''}</button>`;
   }).join('');
   app.innerHTML = `${topBar()}
   <div class="screen-h"><span class="lbl">${E.rest ? 'Odpoczynek' : 'Wydarzenie'}</span><h2>${esc(E.n)}</h2></div>
@@ -700,7 +701,7 @@ function renderShop() {
 function shareText() {
   const st = run.stats, r = run.result;
   const how = r.win ? 'ukończona!' : `rozdział ${run.chapter + 1}/3, pokonał mnie ${r.enemy}`;
-  return `Literomancja${run.daily ? ' · wyprawa dnia ' + todayPl() : ''}\n${how}\nNajlepsze zaklęcie: ${st.best ? U(st.best.w) + ' (' + st.best.dmg + ')' : '–'}\nŁącznie obrażeń: ${st.dmg}`;
+  return `Literomancja${run.daily ? ' · wyprawa dnia ' + todayPl() : ''}${run.pen ? ' · ' + L.PENS[run.pen].n : ''}\n${how}\nNajlepsze zaklęcie: ${st.best ? U(st.best.w) + ' (' + st.best.dmg + ')' : '–'}\nŁącznie obrażeń: ${st.dmg}`;
 }
 function renderEnd() {
   const st = run.stats, r = run.result;
@@ -709,7 +710,8 @@ function renderEnd() {
     <div class="screen-h"><span class="lbl">${r.win ? 'Księga zamknięta' : 'Koniec wyprawy'}</span>
     <h1 style="font-size:40px">${r.win ? 'Zwycięstwo!' : 'Przegrana'}</h1>
     <p class="muted" style="margin:0">${r.win ? 'Wszystkie trzy rozdziały ukończone.' : `Wyprawę przerwał wróg: ${esc(r.enemy)} (${esc(L.CHAPTERS[run.chapter].n)}).`}</p></div>
-    <p class="muted small" style="margin:0">Ścieżka: ${esc((L.CLASSES[run.cls] || L.CLASSES.kaligrafia).n)}</p>
+    <p class="muted small" style="margin:0">Ścieżka: ${esc((L.CLASSES[run.cls] || L.CLASSES.kaligrafia).n)}${run.pen ? ' · ' + L.PENS[run.pen].n : ''}</p>
+    ${r.unlocked ? `<p style="margin:0;color:var(--gold)">Nowy poziom trudności: <b>${L.PENS[r.unlocked].n}</b>. ${esc(L.PENS[r.unlocked].d)}</p>` : ''}
     <div class="end-stats">
       <div class="stat"><span class="lbl">Najlepsze zaklęcie</span><b>${st.best ? U(st.best.w) : '–'}</b><span class="muted small">${st.best ? st.best.dmg + ' obrażeń' : ''}</span></div>
       <div class="stat"><span class="lbl">Najdłuższe słowo</span><b>${st.longest ? U(st.longest) : '–'}</b></div>
@@ -723,12 +725,22 @@ function renderEnd() {
       <button class="btn ghost" id="home">Menu główne</button>
     </div></div>`;
 }
+// najwyższy odblokowany poziom trudności (wygrane sprzed wprowadzenia poziomów odblokowują Pióro I)
+const penMax = () => { const b = store.get(BEST) || {}; return b.pen || (b.wins ? 1 : 0); };
+const penSel = () => Math.min(settings.pen || 0, penMax());
+function penHTML() {
+  const max = penMax(), cur = penSel();
+  return `<div class="pens"><div class="lbl">Poziom trudności: ${L.PENS[cur].n}</div>
+    <div class="seg" style="grid-template-columns:repeat(${L.PENS.length},1fr)">${L.PENS.map((p, i) => `<button class="btn" data-pen="${i}" aria-label="${p.n}${i > max ? ' (zablokowane)' : ''}" aria-pressed="${i === cur}" ${i > max ? 'disabled' : ''}>${i ? p.n.replace('Pióro ', '') : '–'}</button>`).join('')}</div>
+    <p class="muted small" style="margin:0">${cur ? L.PENS.slice(1, cur + 1).map(p => esc(p.d)).join(' ') : L.PENS[0].d}${max < L.PENS.length - 1 ? ` Wygraj na najwyższym dostępnym poziomie, żeby odblokować ${L.PENS[max + 1].n}.` : ''}</p></div>`;
+}
 const CLS_GLYPH = { kaligrafia: 'Ꞩ', poezja: '♪', gramatyka: 'Ó', alchemia: 'Au' };
 function renderClassPick() {
   const got = achGot();
   app.innerHTML = `<div class="title-screen" style="padding-top:2vh">
     <div class="screen-h"><span class="lbl">${ui.pickClass.daily ? 'Wyprawa dnia · ' + todayPl() : 'Nowa wyprawa'}</span><h2>Wybierz ścieżkę</h2>
     <p class="muted" style="margin:0">Ścieżka ustala początkowe życie, worek liter, talizman i zwoje.</p></div>
+    ${ui.pickClass.daily ? '' : penHTML()}
     <div class="classes">${Object.entries(L.CLASSES).map(([k, c]) => {
       const locked = c.lock && !got[c.lock];
       const extras = [...c.tal.map(t => L.TAL[t].n), ...c.scrolls.map(x => L.SCROLLS[x].n)];
@@ -771,7 +783,7 @@ function rulesHTML() {
     <li>Po wygranej wybierasz nagrodę: talizman, ulepszenie płytki, nową literę albo leczenie. W kramie kupujesz za atrament.</li>
     <li>Każdy rozdział to mapa. Sam wybierasz drogę: walki, elity (trudniejsze, lepsze nagrody), wydarzenia, kram. Przed bossem jest czytelnia, w której odpoczniesz albo ulepszysz płytkę.</li>
     <li>Zwoje to jednorazowe czary (najwyżej 3). Dotknij zwoju na górze ekranu i wybierz „Użyj”. Nie zużywają tury.</li>
-    <li>Trzy rozdziały, trzech bossów. Przegrana kończy wyprawę. Osiągnięcia odblokowują nowe ścieżki.</li></ol>
+    <li>Trzy rozdziały, trzech bossów. Przegrana kończy wyprawę. Osiągnięcia odblokowują nowe ścieżki, a ukończone wyprawy – wyższe poziomy trudności (Pióro I–V).</li></ol>
     <table>${Object.keys(vals).sort((a, b) => a - b).map(v => `<tr><td><b>${v} pkt</b></td><td>${vals[v].join(' ')}</td></tr>`).join('')}</table></div>`;
 }
 
@@ -923,7 +935,7 @@ function startRun(daily, cls) {
   if (!cls) { ui.pickClass = { daily }; return render(); }
   ui.pickClass = null;
   const seed = daily ? 'd' + today() : String(Date.now() ^ Math.floor(Math.random() * 1e9));
-  run = L.newRun(seed, daily, cls); sel = []; ui.oracle = null; ui.tal = null; ui.scr = null;
+  run = L.newRun(seed, daily, cls, penSel()); sel = []; ui.oracle = null; ui.tal = null; ui.scr = null;
   ui.mapIntro = true; save(); render();
 }
 function addTile(id) {
@@ -945,7 +957,11 @@ function recordBest() {
   const b = store.get(BEST) || {}, st = run.stats;
   b.dmg = Math.max(b.dmg || 0, st.dmg);
   if (st.best && (!b.wdmg || st.best.dmg > b.wdmg)) { b.word = st.best.w; b.wdmg = st.best.dmg; }
-  if (run.result && run.result.win) b.wins = (b.wins || 0) + 1;
+  if (run.result && run.result.win) {
+    const max = penMax(), next = (run.pen || 0) + 1;
+    b.wins = (b.wins || 0) + 1; b.pen = Math.max(max, 1);
+    if (next > max && L.PENS[next]) b.pen = run.result.unlocked = next;
+  }
   if (run.daily) b.daily = today();
   store.set(BEST, b);
 }
@@ -1047,6 +1063,7 @@ app.addEventListener('click', e => {
   if (t.closest('#menu')) return showMenu();
   if (!run) {
     const cl = t.closest('[data-cls]'); if (cl && !cl.disabled) return startRun(ui.pickClass.daily, cl.dataset.cls);
+    const pn = t.closest('[data-pen]'); if (pn && !pn.disabled) { settings.pen = +pn.dataset.pen; applySettings(); return render(); }
     if (t.closest('#back')) { ui.pickClass = null; return render(); }
     if (t.closest('#new')) return startRun(false);
     if (t.closest('#daily')) return startRun(true);

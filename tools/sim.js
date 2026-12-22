@@ -1,5 +1,5 @@
 // Symulacja balansu: boty rozgrywają wyprawy. Użycie:
-//   node tools/sim.js . <casual|human|solver> <liczba wypraw> [ścieżka]
+//   node tools/sim.js . <casual|human|solver> <liczba wypraw> [ścieżka] [poziom 0–5]
 // casual i human układają tylko słowa oznaczone w słowniku jako popularne (casual do 6 liter, human do 7), solver – dowolne.
 const zlib=require('zlib'),fs=require('fs');require(require('path').resolve(process.argv[2],'core.js'));const LM=globalThis.LM;
 globalThis.dict=new LM.Dict(zlib.gunzipSync(fs.readFileSync(process.argv[2]+'/slowa.bin')));
@@ -8,7 +8,7 @@ function bestMove(run){const f=run.fight;const ids=f.hand.filter(i=>i!==f.blot&&
  dict.each(ids.map(i=>LM.tileCh(run,i)),(w,pop)=>{if(mode!=='solver'&&(!pop||w.length>(mode==='casual'?6:7)))return;const sel=LM.assign(run,ids,w);if(!sel)return;
   const fix=sel.map(s=>({id:s.id,ch:s.ch}));const c=LM.evaluate(run,fix);if(c.ok)all.push({dmg:c.dmg,sel:fix,w});});all.sort((a,b)=>b.dmg-a.dmg);return mode==='casual'?all[Math.min(all.length-1,4)]:all[0];}
 let res={},turns=[],dmgs=[],deaths={};
-for(let k=0;k<N;k++){const run=LM.newRun('s'+k,false,process.argv[5]);let steps=0,ft=0;
+for(let k=0;k<N;k++){const run=LM.newRun('s'+k,false,process.argv[5],+process.argv[6]||0);let steps=0,ft=0;
  while(run.screen!=='end'&&steps++<2000){
   if(run.screen==='fight'){if(run.fight.turn===0&&run.scrolls.length&&run.fight.enemy.hp>40){LM.useScroll(run,0);if(run.screen!=='fight')continue;}let b=bestMove(run);ft++;
    if((!b||b.dmg<8)&&run.fight.exch>0){LM.exchange(run,[]);continue;}

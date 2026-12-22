@@ -145,6 +145,18 @@
     alchemia: { n: 'Alchemia', d: 'Talizman Alchemik i trzy złote płytki (×5 wartości).', hp: 58, tal: ['alchemik'], mods: { gold: 3 }, scrolls: ['leczenie'], lock: 'byk' },
   };
 
+  // Poziomy trudności (run.pen). Każdy wiersz zawiera też utrudnienia poprzednich; d opisuje tylko to, co dochodzi.
+  // hp, atk – mnożniki wrogów; ink – atrament po walce; heal – PŻ po walce; rest – odpoczynek w Czytelni
+  const PENS = [
+    { n: 'Zwykła wyprawa', d: 'Bez utrudnień.', hp: 1, atk: 1, ink: 1, heal: 6, rest: 0.3 },
+    { n: 'Pióro I', d: 'Wrogowie mają o 10% więcej PŻ.', hp: 1.1, atk: 1, ink: 1, heal: 6, rest: 0.3 },
+    { n: 'Pióro II', d: 'O 25% mniej atramentu po walce.', hp: 1.1, atk: 1, ink: 0.75, heal: 6, rest: 0.3 },
+    { n: 'Pióro III', d: 'Słabszy odpoczynek: 3 PŻ po walce (zamiast 6) i 20% w Czytelni (zamiast 30%).', hp: 1.1, atk: 1, ink: 0.75, heal: 3, rest: 0.2 },
+    { n: 'Pióro IV', d: 'Ataki i osłony wrogów są o 15% silniejsze.', hp: 1.1, atk: 1.15, ink: 0.75, heal: 3, rest: 0.2 },
+    { n: 'Pióro V', d: 'Wrogowie mają o 25% więcej PŻ (zamiast 10%).', hp: 1.25, atk: 1.15, ink: 0.75, heal: 3, rest: 0.2 },
+  ];
+  const penOf = run => PENS[run.pen] || PENS[0];   // starsze zapisy nie mają pola pen
+
   // Wrogowie: pattern = zamiary po kolei; passive opisuje zasadę.
   const ENEMIES = {
     literowka: { n: 'Literówka', hp: 36, pat: [['atk', 3], ['atk', 4], ['def', 6], ['atk', 4]], pass: 'Zwykła pomyłka. Nic szczególnego.' },
@@ -225,9 +237,9 @@
   function fmt(x) { return String(Math.round(x * 100) / 100).replace('.', ','); }
 
   // ---------- wyprawa ----------
-  function newRun(seed, daily, cls) {
+  function newRun(seed, daily, cls, pen) {
     const C = CLASSES[cls] || CLASSES.kaligrafia;
-    const run = { v: 2, seed, daily: !!daily, cls: CLASSES[cls] ? cls : 'kaligrafia', rng: hashStr(String(seed)), hpMax: C.hp, hp: C.hp, scrolls: C.scrolls.slice(), ink: 0, nextId: 1, bag: [], talismans: [],
+    const run = { v: 2, seed, daily: !!daily, pen: !daily && PENS[pen] ? +pen : 0, cls: CLASSES[cls] ? cls : 'kaligrafia', rng: hashStr(String(seed)), hpMax: C.hp, hp: C.hp, scrolls: C.scrolls.slice(), ink: 0, nextId: 1, bag: [], talismans: [],
       chapter: 0, row: -1, col: 0, map: null, visited: [], eventsSeen: [], collect: 0, collected: [], usedRun: [], removePrice: 10,
       stats: { dmg: 0, words: 0, best: null, longest: '', elites: 0 }, screen: 'map', fight: null, offer: null, shop: null, result: null };
     for (const ch of START_BAG + (C.extra || '')) run.bag.push({ id: run.nextId++, ch, mod: null });
@@ -247,7 +259,7 @@
     if (!boss && run.lastEnemy === key) key = pick(run, pool);
     run.lastEnemy = key;
     const E = ENEMIES[key];
-    const hpS = elite ? ELITE_HP[run.chapter] : 1, atkS = elite ? ELITE_ATK[run.chapter] : 1, hp = Math.round(E.hp * hpS);
+    const P = penOf(run), hpS = P.hp * (elite ? ELITE_HP[run.chapter] : 1), atkS = P.atk * (elite ? ELITE_ATK[run.chapter] : 1), hp = Math.round(E.hp * hpS);
     const f = { enemy: { key, hp, hpMax: hp, armor: 0, step: 0, rage: 0, atkS, elite: !!elite }, stolen: [], zero: [], hpStart: run.hp, power: 0, silenced: false, draw: shuffle(run, run.bag.map(t => t.id)), hand: [], discard: [],
       used: [], words: 0, turn: 0, exch: 2 + (has(run, 'gumka') ? 1 : 0), armor: 0, last: null, initial: pick(run, [...'pskwzmdbortngc']),
       ban: E.ban ? pick(run, [...'aeiozn']) : null, blot: null, tmp: {}, shrunk: 0, log: [] };
@@ -430,10 +442,10 @@
     endFightCommon(run);
     f.noDamage = run.hp >= f.hpStart; f.oneWord = f.words === 1;
     if (elite) run.stats.elites++;
-    let ink = boss ? 30 : elite ? 24 : 14; if (has(run, 'kalamarz')) ink += 6;
+    let ink = Math.round((boss ? 30 : elite ? 24 : 14) * penOf(run).ink); if (has(run, 'kalamarz')) ink += 6;
     run.ink += ink;
     f.reward = { ink, boss: !!boss, elite: !!elite };
-    const rest = 6 + (has(run, 'plaster') ? 6 : 0) + (boss ? Math.round(run.hpMax * 0.5) : 0);
+    const rest = penOf(run).heal + (has(run, 'plaster') ? 6 : 0) + (boss ? Math.round(run.hpMax * 0.5) : 0);
     const h0 = run.hp; run.hp = Math.min(run.hpMax, run.hp + rest); f.reward.healed = run.hp - h0;
     if (boss && run.chapter === CHAPTERS.length - 1) { run.result = { win: true }; run.screen = 'end'; return; }
     run.offer = makeOffer(run, boss || elite); run.screen = 'reward';
@@ -554,7 +566,7 @@
       ] },
     czytelnia: { n: 'Czytelnia', art: 'book', rest: 1, text: 'Cicha czytelnia przed ostatnim starciem rozdziału. Lampa, fotel i trochę czasu.',
       choices: [
-        { label: 'Odpocznij', desc: 'Lecz 30% maks. PŻ.', go(r) { const h = Math.round(r.hpMax * 0.3), h0 = r.hp; r.hp = Math.min(r.hpMax, r.hp + h); return { text: `Odzyskujesz ${r.hp - h0} PŻ.` }; } },
+        { label: 'Odpocznij', desc: r => `Lecz ${Math.round(penOf(r).rest * 100)}% maks. PŻ.`, go(r) { const h = Math.round(r.hpMax * penOf(r).rest), h0 = r.hp; r.hp = Math.min(r.hpMax, r.hp + h); return { text: `Odzyskujesz ${r.hp - h0} PŻ.` }; } },
         { label: 'Ćwicz kaligrafię', desc: 'Wybrana płytka staje się złota.', go: () => ({ text: 'Godzina ćwiczeń przynosi efekt.', pick: { t: 'mod', mod: 'gold' } }) },
         { label: 'Przejrzyj worek', desc: 'Wyrzuć 1 wybraną płytkę i lecz 10 PŻ.', can: r => r.bag.length > 20,
           go(r) { r.hp = Math.min(r.hpMax, r.hp + 10); return { text: 'Porządek w worku, porządek w głowie. +10 PŻ.', pick: { t: 'remove', n: 1 } }; } },
@@ -587,6 +599,6 @@
     if (o.t === 'ink') return { title: `+${o.n} atramentu`, text: 'Do wydania w kramie.', kind: 'Atrament' };
   }
 
-  G.LM = { GUARD, guardOf, SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
+  G.LM = { PENS, GUARD, guardOf, SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
     advance, apply, describe, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
 })(typeof window !== 'undefined' ? window : globalThis);
