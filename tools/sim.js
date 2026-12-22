@@ -16,7 +16,7 @@ for(let k=0;k<N;k++){const run=LM.newRun('s'+k,false,process.argv[5]);let steps=
    const it=LM.intent(run),inc=it.t==='atk'?it.v*it.n:0,en=run.fight.enemy,pat=LM.ENEMIES[en.key].pat.filter(p=>p[0]==='atk'),avgAtk=pat.reduce((a,p)=>a+p[1]*(p[2]||1),0)/pat.length*(en.atkS||1);
    const guard=b.dmg<en.hp+en.armor&&inc>0&&(inc>avgAtk*1.2||inc>=run.hp*0.4);  // Osłona przed silniejszym niż zwykle atakiem albo gdy grozi śmierć
    dmgs.push(b.dmg);LM.play(run,b.sel,guard);if(run.screen!=='fight'){turns.push([run.chapter,ft]);ft=0;}}
-  else if(run.screen==='reward'){const o=run.offer.find(o=>o.t==='tal')||run.offer[0];
+  else if(run.screen==='reward'){const o=run.offer.find(o=>o.t==='tal'&&run.talismans.length<6)||run.offer.find(o=>o.t!=='tal')||run.offer[0];
    LM.apply(run,o,o.t==='mod'?[run.bag[0].id]:o.t==='remove'?[run.bag.find(t=>'hgbjł'.includes(t.ch))?.id||run.bag[0].id]:[]);LM.advance(run);}
   else if(run.screen==='map'){const av=LM.available(run);const [r,c]=av[Math.floor(Math.random()*av.length)];LM.enterNode(run,r,c);ft=0;}
   else if(run.screen==='event'){const E=LM.EVENTS[run.event.id];const ok=E.choices.map((c,i)=>i).filter(i=>!E.choices[i].input&&(!E.choices[i].can||E.choices[i].can(run,run.event)));const i=ok[0];const res=LM.eventChoose(run,i);

@@ -139,7 +139,7 @@
   };
   const SCROLL_MAX = 3;
   const CLASSES = {
-    kaligrafia: { n: 'Kaligrafia', d: 'Zrównoważony początek. Dwie ogniste płytki w worku i Zwój mocy.', hp: 56, tal: [], mods: { fire: 2 }, scrolls: ['moc'] },
+    kaligrafia: { n: 'Kaligrafia', d: 'Zrównoważony początek. Ognista płytka w worku i Zwój mocy.', hp: 56, tal: [], mods: { fire: 1 }, scrolls: ['moc'] },
     poezja: { n: 'Poezja', d: 'Talizman Rymopis, więcej samogłosek i Zwój tasowania.', hp: 60, tal: ['rymopis'], extra: 'aeoi', scrolls: ['tasowanie'] },
     gramatyka: { n: 'Gramatyka', d: 'Odmiana to broń. Talizman Dopełniacz, dodatkowe Ó i W, więcej życia.', hp: 66, tal: ['dopelniacz'], extra: 'ów', scrolls: [] },
     alchemia: { n: 'Alchemia', d: 'Talizman Alchemik i trzy złote płytki (×5 wartości).', hp: 58, tal: ['alchemik'], mods: { gold: 3 }, scrolls: ['leczenie'], lock: 'byk' },
@@ -471,9 +471,9 @@
     items.push({ t: 'heal', n: 15, price: 12, again: true });
     return items;
   }
-  // Zastosuj nagrodę. Dla mod/remove potrzebny wybór płytki: tileIds.
+  // Zastosuj nagrodę. Dla mod/remove potrzebny wybór płytki: tileIds. Talizman przy pełnym komplecie: tileIds[0] = talizman do oddania.
   function apply(run, o, tileIds) {
-    if (o.t === 'tal') { if (run.talismans.length >= TAL_MAX) return false; run.talismans.push(o.id); }
+    if (o.t === 'tal') { if (has(run, o.id)) return false; if (run.talismans.length >= TAL_MAX) { const k = run.talismans.indexOf(tileIds && tileIds[0]); if (k < 0) return false; run.talismans.splice(k, 1); } run.talismans.push(o.id); }
     else if (o.t === 'mod') { const t = tileById(run, tileIds[0]); if (!t) return false; t.mod = o.mod; }
     else if (o.t === 'tile') run.bag.push({ id: run.nextId++, ch: o.ch, mod: null });
     else if (o.t === 'remove') { if (run.bag.length - tileIds.length < 20) return false; run.bag = run.bag.filter(t => !tileIds.includes(t.id)); }

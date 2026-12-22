@@ -678,9 +678,9 @@ function optCard(o, i, price) {
   const d = L.describe(o);
   const full = o.t === 'tal' && run.talismans.length >= L.TAL_MAX;
   const poor = price != null && run.ink < price;
-  return `<button class="card" data-opt="${i}" ${full || poor || o.sold ? 'disabled' : ''}>
+  return `<button class="card" data-opt="${i}" ${poor || o.sold ? 'disabled' : ''}>
     <span class="k"><span>${esc(d.kind)}</span>${price != null ? `<span class="price">● ${price}</span>` : ''}</span>
-    <h3>${esc(d.title)}</h3><p>${esc(d.text)}${full ? ' (masz już 6 talizmanów)' : ''}${o.sold ? ' · kupione' : ''}</p></button>`;
+    <h3>${esc(d.title)}</h3><p>${esc(d.text)}${full ? ` (masz już ${L.TAL_MAX} talizmanów – zastąpi wybrany)` : ''}${o.sold ? ' · kupione' : ''}</p></button>`;
 }
 function renderReward() {
   const r = run.fight.reward, E = L.ENEMIES[run.fight.enemy.key];
@@ -796,6 +796,15 @@ function showBag() {
   showOverlay(`<h3>Twój worek (${run.bag.length} płytek)</h3>${bagHTML(sortedBag(), false)}
     <p class="muted small" style="margin:0">Złote ×3 wartości · ogniste +1 mnożnika · zielone leczą 3 PŻ · kamienne dają 5 pancerza.</p>
     <button class="btn" data-close>Zamknij</button>`, e => { if (e.target.closest('[data-close]')) closeOverlay(); });
+}
+// pełny komplet talizmanów: wybór talizmanu do oddania w zamian za nowy
+function pickTalisman(o, done) {
+  showOverlay(`<h3>Masz już ${L.TAL_MAX} talizmanów</h3><p class="muted">${esc(L.TAL[o.id].n)} zastąpi talizman, który wybierzesz.</p>
+    <div class="stack">${run.talismans.map(id => `<button class="btn" data-swap="${id}">Oddaj: ${esc(L.TAL[id].n)}<small>${esc(L.TAL[id].d)}</small></button>`).join('')}
+    <button class="btn ghost" data-cancel>Anuluj</button></div>`, e => {
+    const b = e.target.closest('[data-swap]'); if (b) { closeOverlay(); done(b.dataset.swap); }
+    if (e.target.closest('[data-cancel]')) closeOverlay();
+  });
 }
 // wybór płytki z worka do ulepszenia lub usunięcia
 function pickTiles(o, done, cancel) {
@@ -1021,6 +1030,7 @@ async function doExchange() {
   L.exchange(run, sel.map(s => s.id)); sel = []; ui.oracle = null; ui.prevHand = keep; save(); render();
 }
 function chooseOffer(o, after) {
+  if (o.t === 'tal' && run.talismans.length >= L.TAL_MAX) return pickTalisman(o, id => { if (L.apply(run, o, [id])) after(); });
   if (o.t === 'mod' || o.t === 'remove') return pickTiles(o, ids => { if (L.apply(run, o, ids)) after(); });
   if (L.apply(run, o, [])) after();
 }
