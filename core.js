@@ -168,7 +168,7 @@
     echo: { n: 'Echo', hp: 55, pat: [['atk', 6], ['atk', 8]], pass: 'Odbija w ciebie 20% zadanych mu obrażeń.', reflect: 0.2 },
     purysta: { n: 'Purysta językowy', hp: 62, pat: [['atk', 6], ['end', 2], ['atk', 6], ['atk', 9]], pass: 'Słowa bez polskich znaków (ą ć ę ł ń ó ś ź ż) zadają o 30% mniej.', pure: 1 },
     redaktor: { n: 'Redaktor naczelny', hp: 120, boss: 1, pat: [['atk', 8], ['cut', 2], ['atk', 9], ['def', 12], ['atk', 13]], pass: '„Za krótko!” Każde słowo krótsze niż 5 liter leczy go o 6 PŻ.', short: [5, 6] },
-    tautolog: { n: 'Tautolog', hp: 105, pat: [['atk', 9], ['end', 2], ['atk', 11], ['def', 16]], pass: 'Nie przyjmuje słów, których użyłeś już w tej wyprawie.', runBan: 1 },
+    tautolog: { n: 'Tautolog', hp: 105, pat: [['atk', 9], ['end', 2], ['atk', 11], ['def', 16]], pass: 'Nie przyjmuje słów, które padły już w tej wyprawie.', runBan: 1 },
     zecer: { n: 'Zecer', hp: 110, pat: [['atk', 10], ['atk', 12], ['cut', 2]], pass: 'Rozsypał czcionki: masz o jedną płytkę mniej w ręce.', hand: -1 },
     grafoman: { n: 'Grafoman', hp: 110, pat: [['atk', 6]], pass: 'Rozpisuje się: każdy jego atak jest o 2 silniejszy od poprzedniego.', rage: 2 },
     przecinek: { n: 'Przecinek', hp: 32, pat: [['atk', 2, 2], ['atk', 2, 2], ['def', 5]], pass: 'Wtrąca się: każdy jego atak trafia dwa razy.' },
@@ -190,8 +190,13 @@
   const NODE_NAMES = { fight: 'Walka', elite: 'Elita', event: 'Wydarzenie', shop: 'Kram', rest: 'Czytelnia', boss: 'Boss' };
   const MAP_ROWS = 6, MAP_COLS = 4; // rzędy 0..5, potem boss
 
+  // Wyprawa dnia: każda mapa i każde pole mają własne ziarno, więc przebieg walk nie zmienia dalszej drogi.
+  function reseed(run, ...at) { if (run.daily) run.rng = hashStr([run.seed, run.chapter, ...at].join(':')); }
+  const dailyClass = seed => pick({ rng: hashStr(seed + ':ścieżka') }, Object.keys(CLASSES));   // jedna ścieżka dnia dla wszystkich
+
   // ---------- mapa ----------
   function genMap(run) {
+    reseed(run);
     const rows = Array.from({ length: MAP_ROWS }, () => []); // rows[r][c] = {type, next:Set}
     const node = (r, c) => (rows[r][c] = rows[r][c] || { c, type: null, next: [] });
     const crosses = (r, a, b) => rows[r].some(n => n && n.next.some(nb => (n.c < a && nb > b) || (n.c > a && nb < b)));
@@ -225,7 +230,7 @@
   }
   function enterNode(run, r, c) {
     if (!available(run).some(([a, b]) => a === r && b === c)) return false;
-    run.row = r; run.col = c; run.visited.push([r, c]);
+    run.row = r; run.col = c; run.visited.push([r, c]); reseed(run, r, c);
     const t = mapNode(run).type;
     run.fight = null; run.offer = null; run.shop = null; run.event = null;
     if (t === 'shop') { run.rolls = 0; run.shop = makeShop(run); run.screen = 'shop'; }
@@ -239,6 +244,7 @@
 
   // ---------- wyprawa ----------
   function newRun(seed, daily, cls, pen) {
+    if (daily) cls = dailyClass(seed);
     const C = CLASSES[cls] || CLASSES.kaligrafia;
     const run = { v: 2, seed, daily: !!daily, pen: !daily && PENS[pen] ? +pen : 0, cls: CLASSES[cls] ? cls : 'kaligrafia', rng: hashStr(String(seed)), hpMax: C.hp, hp: C.hp, scrolls: C.scrolls.slice(), ink: 0, nextId: 1, bag: [], talismans: [],
       chapter: 0, row: -1, col: 0, map: null, visited: [], eventsSeen: [], collect: 0, collected: [], usedRun: [], removePrice: 10,
@@ -337,7 +343,7 @@
     else if (sel.some(s => s.ch === '#')) c.why = 'Kleks nie jest literą. Wymień go albo wyrzuć z worka.';
     else if (!G.dict || !G.dict.has(w)) c.why = 'Nie ma takiego słowa w słowniku.';
     else if (f.used.includes(w)) c.why = 'To słowo było już w tej walce.';
-    else if (E.runBan && run.usedRun.includes(w)) c.why = 'Tautolog: tego słowa użyłeś już w wyprawie.';
+    else if (E.runBan && run.usedRun.includes(w)) c.why = 'Tautolog: to słowo padło już w tej wyprawie.';
     else if (sel.some(s => s.id === f.blot)) c.why = 'Zaklejonej płytki nie można użyć.';
     else c.ok = true;
     return c;
@@ -529,7 +535,7 @@
     antykwariat: { n: 'Antykwariat', art: 'shelf', text: 'Między regałami pełnymi pożółkłych tomów siedzi antykwariusz. „Każda rzecz ma swoją cenę. Albo swój zamiennik.”',
       choices: [
         { label: 'Wymień talizman', desc: 'Oddaj losowy talizman, dostań losowy inny.', can: r => r.talismans.length > 0,
-          go(r) { const old = pick(r, r.talismans); r.talismans.splice(r.talismans.indexOf(old), 1); const nw = randTal(r); r.talismans.push(nw); return { text: `Oddajesz ${TAL[old].n}. Antykwariusz wręcza ci ${TAL[nw].n}.` }; } },
+          go(r) { const old = pick(r, r.talismans), nw = randTal(r); r.talismans.splice(r.talismans.indexOf(old), 1); r.talismans.push(nw); return { text: `Oddajesz ${TAL[old].n}. Antykwariusz wręcza ci ${TAL[nw].n}.` }; } },
         { label: 'Kup zakurzoną księgę', desc: 'Za ● 20 dostajesz losowy talizman.', can: r => r.ink >= 20 && r.talismans.length < TAL_MAX && freeTalismans(r).length,
           go(r) { r.ink -= 20; const nw = randTal(r); r.talismans.push(nw); return { text: `Między kartkami tkwi ${TAL[nw].n}.` }; } },
         { label: 'Weź zwój z lady', desc: 'Za ● 10 losowy zwój.', can: r => r.ink >= 10 && r.scrolls.length < SCROLL_MAX,
@@ -654,5 +660,5 @@
   }
 
   G.LM = { reroll, rerollPrice, PENS, GUARD, guardOf, SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
-    advance, apply, describe, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
+    advance, apply, describe, dailyClass, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
 })(typeof window !== 'undefined' ? window : globalThis);

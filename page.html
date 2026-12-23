@@ -672,7 +672,7 @@ function renderEvent() {
   <div class="event-art${intro && animOn() ? ' appear' : ''}"><svg viewBox="0 0 120 120" aria-hidden="true">${EV_ART[E.art] || ''}</svg></div>
   <p class="ev-text">${esc(E.text)}</p>
   ${task}
-  ${e.result ? `<div class="result${e.result.bad ? ' bad' : ''}">${esc(e.result.text)}</div><button class="btn main" id="evnext">Dalej</button>` : ''}
+  ${e.result ? `<div class="result${e.result.bad ? ' bad' : ''}">${esc(e.result.text)}</div>${e.result.pick ? '<button class="btn main" id="evpick">Wybierz płytkę</button><button class="btn ghost" id="evnext">Pomiń wybór</button>' : '<button class="btn main" id="evnext">Dalej</button>'}` : ''}
   <div class="cards">${choices}</div>`;
   if (!e.result) { const inp = $('#evword'); if (inp) inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); submitEvent(+app.querySelector('[data-evin]').dataset.evin); } }); }
 }
@@ -683,9 +683,13 @@ function submitEvent(i, input) {
   const good = res.good || /Wygrywasz|brawo|Dostajesz|Odzyskujesz|wręcza|tkwi|Złocone|uczy|dodaje|Wyciągasz/.test(res.text);
   if (animOn()) { if (good) { FX.sfx('win'); const a = FX.center($('.event-art')); FX.burst(a.x, a.y, { n: 30, color: ['#e0b04f', '#efe5cf', '#5fb89f'], size: 4, speed: 5 }); } else FX.sfx('tick', 0); }
   res.bad = !good && /−|Przegrywasz|kręci/.test(res.text);
-  save();
-  if (res.pick) return pickTiles(res.pick, ids => { L.apply(run, res.pick, ids); save(); render(); }, () => render());
-  render();
+  save(); render();
+  if (res.pick) pickEventTile();
+}
+// wybór płytki z wydarzenia czeka w zapisie (result.pick), dopóki nie zostanie wykorzystany – zamknięcie okna niczego nie odbiera
+function pickEventTile() {
+  const res = run.event.result;
+  pickTiles(res.pick, ids => { if (L.apply(run, res.pick, ids)) delete res.pick; save(); render(); });
 }
 
 function optCard(o, i, price) {
@@ -752,9 +756,9 @@ const CLS_GLYPH = { kaligrafia: 'Ꞩ', poezja: '♪', gramatyka: 'Ó', alchemia:
 function renderClassPick() {
   const got = achGot();
   app.innerHTML = `<div class="title-screen" style="padding-top:2vh">
-    <div class="screen-h"><span class="lbl">${ui.pickClass.daily ? 'Wyprawa dnia · ' + todayPl() : 'Nowa wyprawa'}</span><h2>Wybierz ścieżkę</h2>
+    <div class="screen-h"><span class="lbl">Nowa wyprawa</span><h2>Wybierz ścieżkę</h2>
     <p class="muted" style="margin:0">Ścieżka ustala początkowe życie, worek liter, talizman i zwoje.</p></div>
-    ${ui.pickClass.daily ? '' : penHTML()}
+    ${penHTML()}
     <div class="classes">${Object.entries(L.CLASSES).map(([k, c]) => {
       const locked = c.lock && !got[c.lock];
       const extras = [...c.tal.map(t => L.TAL[t].n), ...c.scrolls.map(x => L.SCROLLS[x].n)];
@@ -775,7 +779,7 @@ function renderTitle() {
     <div class="stack">
       ${saved ? `<button class="btn main" id="cont" ${ui.dictReady ? '' : 'disabled'}>Kontynuuj wyprawę</button>` : ''}
       <button class="btn ${saved ? '' : 'main'}" id="new" ${ui.dictReady ? '' : 'disabled'}>Nowa wyprawa</button>
-      <button class="btn" id="daily" ${ui.dictReady ? '' : 'disabled'}>Wyprawa dnia · ${todayPl()}${dailyDone ? ' (rozegrana)' : ''}<small>ten sam worek i wrogowie dla wszystkich</small></button>
+      <button class="btn" id="daily" ${ui.dictReady ? '' : 'disabled'}>Wyprawa dnia · ${todayPl()}${dailyDone ? ' (rozegrana)' : ''}<small>${esc(L.CLASSES[L.dailyClass(dailySeed())].n)} · ta sama mapa i worek dla wszystkich</small></button>
       ${ui.install ? '<button class="btn" id="install">Zainstaluj grę na urządzeniu<small>działa też bez internetu</small></button>' : ''}
       <button class="btn ghost" id="achv">Osiągnięcia · ${Object.keys(achGot()).filter(k => ACH[k]).length}/${Object.keys(ACH).length}</button>
       <button class="btn ghost" id="rules">${ui.rules ? 'Ukryj zasady' : 'Jak grać'}</button>
@@ -833,17 +837,17 @@ function pickTalisman(o, done) {
   });
 }
 // wybór płytki z worka do ulepszenia lub usunięcia
-function pickTiles(o, done, cancel) {
+function pickTiles(o, done) {
   const n = o.t === 'remove' ? o.n : 1, chosen = [];
   const title = o.t === 'copy' ? `Wybierz płytkę do odbicia (● ${o.ink})` : o.t === 'remove' ? `Wybierz ${n > 1 ? n + ' płytki' : 'płytkę'} do wyrzucenia` : `Wybierz płytkę: ${L.MODS[o.mod].n.toLowerCase()} (${L.MODS[o.mod].d.toLowerCase()})`;
   const draw = () => showOverlay(`<h3>${esc(title)}</h3>${bagHTML(sortedBag().filter(t => o.t === 'remove' || (t.ch !== '?' && t.ch !== '#')), true, chosen)}
     <div class="actions" style="grid-template-columns:1fr 1fr"><button class="btn" data-cancel>Anuluj</button><button class="btn main" style="grid-column:auto" data-ok ${chosen.length === n ? "" : "disabled"}>Gotowe${n > 1 ? ` (${chosen.length}/${n})` : ""}</button></div>`, e => {
     const p = e.target.closest('[data-pick]');
     if (p) { const id = +p.dataset.pick; const k = chosen.indexOf(id); if (k >= 0) chosen.splice(k, 1); else { if (chosen.length >= n) chosen.shift(); chosen.push(id); } draw(); }
-    if (e.target.closest('[data-cancel]')) { closeOverlay(); cancel && cancel(); }
+    if (e.target.closest('[data-cancel]')) closeOverlay();
     if (e.target.closest('[data-ok]') && chosen.length === n) { closeOverlay(); done(chosen); }
   });
-  if (o.t === 'remove' && run.bag.length - n < 20) { showOverlay(`<h3>Worek jest już mały</h3><p>W worku musi zostać co najmniej 20 płytek.</p><button class="btn" data-close>OK</button>`, e => { if (e.target.closest('[data-close]')) { closeOverlay(); cancel && cancel(); } }); return; }
+  if (o.t === 'remove' && run.bag.length - n < 20) { showOverlay(`<h3>Worek jest już mały</h3><p>W worku musi zostać co najmniej 20 płytek.</p><button class="btn" data-close>OK</button>`, e => { if (e.target.closest('[data-close]')) closeOverlay(); }); return; }
   draw();
 }
 function askBlank(slotIdx) {
@@ -945,10 +949,15 @@ function showAch() {
 
 // ---------- akcje ----------
 function goNext() { const ch = run.chapter; L.advance(run); sel = []; ui.mapIntro = run.chapter !== ch; save(); render(); }
-function startRun(daily, cls) {
-  if (!cls) { ui.pickClass = { daily }; return render(); }
+const dailySeed = () => 'd' + today();
+function startRun(daily, cls, sure) {
+  if (!daily && !cls) { ui.pickClass = true; return render(); }
+  if (!sure && store.get(SAVE)) return showOverlay(`<h3>Zacząć od nowa?</h3><p class="muted">Zapisana wyprawa przepadnie.</p><div class="actions" style="grid-template-columns:1fr 1fr"><button class="btn" data-close>Nie</button><button class="btn wax" data-yes>Tak, zacznij</button></div>`, e => {
+    if (e.target.closest('[data-close]')) closeOverlay();
+    if (e.target.closest('[data-yes]')) { closeOverlay(); startRun(daily, cls, true); }
+  });
   ui.pickClass = null;
-  const seed = daily ? 'd' + today() : String(Date.now() ^ Math.floor(Math.random() * 1e9));
+  const seed = daily ? dailySeed() : String(Date.now() ^ Math.floor(Math.random() * 1e9));
   run = L.newRun(seed, daily, cls, penSel()); sel = []; ui.oracle = null; ui.tal = null; ui.scr = null;
   ui.mapIntro = true; save(); render();
 }
@@ -1076,7 +1085,7 @@ app.addEventListener('click', e => {
   if (t.closest('#achv')) return showAch();
   if (t.closest('#menu')) return showMenu();
   if (!run) {
-    const cl = t.closest('[data-cls]'); if (cl && !cl.disabled) return startRun(ui.pickClass.daily, cl.dataset.cls);
+    const cl = t.closest('[data-cls]'); if (cl && !cl.disabled) return startRun(false, cl.dataset.cls);
     const pn = t.closest('[data-pen]'); if (pn && !pn.disabled) { settings.pen = +pn.dataset.pen; applySettings(); return render(); }
     if (t.closest('#back')) { ui.pickClass = null; return render(); }
     if (t.closest('#new')) return startRun(false);
@@ -1104,6 +1113,7 @@ app.addEventListener('click', e => {
   if (run.screen === 'event') {
     const b = t.closest('[data-ev]'); if (b && !b.disabled) return submitEvent(+b.dataset.ev, '');
     const bi = t.closest('[data-evin]'); if (bi) return submitEvent(+bi.dataset.evin);
+    if (t.closest('#evpick')) return pickEventTile();
     if (t.closest('#evnext')) return goNext();
   }
   if (run.screen === 'reward') {
