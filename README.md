@@ -4,7 +4,7 @@
 
 Roguelike ze słowami po polsku.
 
-![Literomancja – walka z Bykiem ortograficznym, w polu zaklęcia słowo MARCA](docs/screenshot.png)
+![Literomancja – walka z Bykiem ortograficznym, w polu zaklęcia słowo ŻABA](docs/screenshot.png)
 
 Układasz wyrazy z liter w ręce i zadajesz nimi obrażenia wrogom. Wybierasz drogę na mapie, zbierasz talizmany i zwoje,
 ulepszasz płytki i przebudowujesz worek liter. Każda forma ze słownika się liczy.
