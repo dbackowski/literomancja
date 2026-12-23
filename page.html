@@ -308,7 +308,7 @@ body.noanim .tile.deal, body.noanim .tile.flip, body.noanim .tile.blotting::afte
 'use strict';
 const L = window.LM, $ = s => document.querySelector(s);
 const app = $('#app'), ovl = $('#ovl');
-const SAVE = 'literomancja.run.v3', BEST = 'literomancja.best.v1';
+const SAVE = 'literomancja.run.v3', BEST = 'literomancja.best.v1', DAILY = 'literomancja.daily.v1';
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
@@ -332,8 +332,9 @@ function applySettings() {
 const SPEAKER = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/>${on ? '<path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>' : '<path d="M17 9l5 6M22 9l-5 6"/>'}</svg>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const U = s => s.toUpperCase();
-const today = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
-const todayPl = () => new Date().toLocaleDateString('pl-PL');
+const today = () => L.dayKey(new Date());
+const dayPl = k => new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6)).toLocaleDateString('pl-PL');
+const todayPl = () => dayPl(today());
 
 async function loadDict() {
   const url = window.LM_DICT || 'slowa.txt';   // wersja PWA: slowa.bin (gzip), podgląd: slowa.txt (base64)
@@ -409,16 +410,18 @@ function renderFight() {
   const selIds = new Set(sel.map(s => s.id));
   let pass = esc(E.pass);
   if (E.ban) pass += ` Zakazana litera: <b class="ban-chip${ui.banStamp ? ' stamp' : ''}">${U(f.ban)}</b>.`;
+  if (E.dict && f.need) pass += ` Dyktowana litera: <b class="ban-chip">${U(f.need)}</b>.`;
+  if (E.bored && f.used.length) pass += ` Już było na: <b>${[...new Set(f.used.map(w => U(w[0])))].join(', ')}</b>.`;
   const inicjal = run.talismans.includes('inicjal') ? `<div class="small muted">Inicjał tej walki: <b style="color:var(--gold)">${U(f.initial)}</b></div>` : '';
   const fresh = new Set(ui.enter ? f.hand : ui.prevHand ? f.hand.filter(id => !ui.prevHand.includes(id)) : []);
   let k = 0;
   const hand = f.hand.map(id => {
     const t = L.tileById(run, id), ch = L.tileCh(run, id);
-    const cls = (selIds.has(id) ? ' used' : '') + (id === f.blot ? ' blot' : '') + (f.tmp[id] ? ' tmp' : '') + (fresh.has(id) ? ' deal' : '') + (f.zero && f.zero.includes(id) ? ' zeroed' : '');
+    const cls = (selIds.has(id) ? ' used' : '') + (id === f.blot ? ' blot' : '') + (f.tmp[id] ? ' tmp' : '') + (fresh.has(id) ? ' deal' : '') + (L.worthless(run, id, ch) ? ' zeroed' : '');
     const st = fresh.has(id) ? `style="animation-delay:${(ui.enter ? 350 : 0) + 70 * k++}ms"` : '';
     return tileHTML(t, ch, cls, `data-hand="${id}" ${st} ${id === f.blot ? 'aria-disabled="true"' : ''}`);
   }).join('');
-  const slots = sel.map((s, i) => tileHTML(L.tileById(run, s.id), s.ch, f.zero && f.zero.includes(s.id) ? ' zeroed' : '', `data-slot="${i}"`)).join('');
+  const slots = sel.map((s, i) => tileHTML(L.tileById(run, s.id), s.ch, L.worthless(run, s.id, s.ch) ? ' zeroed' : '', `data-slot="${i}"`)).join('');
   let calc = '', notes = '', ok = false, guard = 0;
   if (sel.length) {
     const c = L.evaluate(run, sel); ok = c.ok; guard = c.ok ? L.guardOf(c) + c.armor : 0;
@@ -617,7 +620,7 @@ function renderMap() {
     nodes += `<g class="node ${n.type}${cur ? ' cur' : past ? ' past' : ''}${a ? ' avail' : ''}" transform="translate(${mapX(c)} ${mapY(r)})" ${a ? `data-node="${r},${c}" tabindex="0" role="button" aria-label="${L.NODE_NAMES[n.type]}"` : ''} style="animation-delay:${drawin ? 60 * k++ : 0}ms">
       ${a ? '<circle class="halo" r="20"/>' : ''}<circle class="bg" r="20"/>${ICON[n.type]}</g>`;
   }));
-  const bossKey = ch.boss, bAv = isAv(L.MAP_ROWS, 0);
+  const bossKey = L.bossOf(run), bAv = isAv(L.MAP_ROWS, 0);
   nodes += `<g class="node boss${bAv ? ' avail' : ''}" transform="translate(160 ${mapY(L.MAP_ROWS)})" ${bAv ? `data-node="${L.MAP_ROWS},0" tabindex="0" role="button" aria-label="Boss"` : ''}>
     ${bAv ? '<circle class="halo" r="38"/>' : ''}<circle class="bg" r="38" style="stroke:var(--wax);stroke-width:3"/><svg x="-32" y="-34" width="64" height="64" viewBox="0 0 120 120" class="pt">${FX.inner(bossKey)}</svg></g>`;
   const legend = ['fight', 'elite', 'event', 'shop', 'rest'].map(t => `<span><svg viewBox="-14 -14 28 28" class="map"><g class="node ${t}"><circle class="bg" r="12"/><g transform="scale(.6)">${ICON[t]}</g></g></svg>${L.NODE_NAMES[t]}</span>`).join('');
@@ -719,7 +722,7 @@ function renderShop() {
 function shareText() {
   const st = run.stats, r = run.result;
   const how = r.win ? 'ukończona!' : `rozdział ${run.chapter + 1}/3, pokonał mnie ${r.enemy}`;
-  return `Literomancja${run.daily ? ' · wyprawa dnia ' + todayPl() : ''}${run.pen ? ' · ' + L.PENS[run.pen].n : ''}\n${how}\nNajlepsze zaklęcie: ${st.best ? U(st.best.w) + ' (' + st.best.dmg + ')' : '–'}\nŁącznie obrażeń: ${st.dmg}`;
+  return `Literomancja${run.daily ? ' · wyprawa dnia ' + dayPl(run.seed.slice(1)) : ''}${run.pen ? ' · ' + L.PENS[run.pen].n : ''}\n${how}\nNajlepsze zaklęcie: ${st.best ? U(st.best.w) + ' (' + st.best.dmg + ')' : '–'}\nŁącznie obrażeń: ${st.dmg}`;
 }
 function renderEnd() {
   const st = run.stats, r = run.result;
@@ -730,6 +733,7 @@ function renderEnd() {
     <p class="muted" style="margin:0">${r.win ? 'Wszystkie trzy rozdziały ukończone.' : `Wyprawę przerwał wróg: ${esc(r.enemy)} (${esc(L.CHAPTERS[run.chapter].n)}).`}</p></div>
     <p class="muted small" style="margin:0">Ścieżka: ${esc((L.CLASSES[run.cls] || L.CLASSES.kaligrafia).n)}${run.pen ? ' · ' + L.PENS[run.pen].n : ''}</p>
     ${r.unlocked ? `<p style="margin:0;color:var(--gold)">Nowy poziom trudności: <b>${L.PENS[r.unlocked].n}</b>. ${esc(L.PENS[r.unlocked].d)}</p>` : ''}
+    ${run.daily ? `<p style="margin:0;color:var(--gold)">Wyprawy dnia z rzędu: <b>${dailyStreak().now}</b></p>` : ''}
     <div class="end-stats">
       <div class="stat"><span class="lbl">Najlepsze zaklęcie</span><b>${st.best ? U(st.best.w) : '–'}</b><span class="muted small">${st.best ? st.best.dmg + ' obrażeń' : ''}</span></div>
       <div class="stat"><span class="lbl">Najdłuższe słowo</span><b>${st.longest ? U(st.longest) : '–'}</b></div>
@@ -781,6 +785,7 @@ function renderTitle() {
       <button class="btn ${saved ? '' : 'main'}" id="new" ${ui.dictReady ? '' : 'disabled'}>Nowa wyprawa</button>
       <button class="btn" id="daily" ${ui.dictReady ? '' : 'disabled'}>Wyprawa dnia · ${todayPl()}${dailyDone ? ' (rozegrana)' : ''}<small>${esc(L.CLASSES[L.dailyClass(dailySeed())].n)} · ta sama mapa i worek dla wszystkich</small></button>
       ${ui.install ? '<button class="btn" id="install">Zainstaluj grę na urządzeniu<small>działa też bez internetu</small></button>' : ''}
+      ${Object.keys(dailyLog()).length ? `<button class="btn ghost" id="dlog">Historia wypraw dnia · seria: ${dayCount(dailyStreak().now)}</button>` : ''}
       <button class="btn ghost" id="achv">Osiągnięcia · ${Object.keys(achGot()).filter(k => ACH[k]).length}/${Object.keys(ACH).length}</button>
       <button class="btn ghost" id="rules">${ui.rules ? 'Ukryj zasady' : 'Jak grać'}</button>
     </div>
@@ -801,7 +806,7 @@ function rulesHTML() {
     <li>Po wygranej wybierasz nagrodę: talizman, ulepszenie płytki, nową literę albo leczenie. W kramie kupujesz za atrament.</li>
     <li>Każdy rozdział to mapa. Sam wybierasz drogę: walki, elity (trudniejsze, lepsze nagrody), wydarzenia, kram. Przed bossem jest czytelnia, w której odpoczniesz albo ulepszysz płytkę.</li>
     <li>Zwoje to jednorazowe czary (najwyżej 3). Dotknij zwoju na górze ekranu i wybierz „Użyj”. Nie zużywają tury.</li>
-    <li>Trzy rozdziały, trzech bossów. Przegrana kończy wyprawę. Osiągnięcia odblokowują nowe ścieżki, a ukończone wyprawy – wyższe poziomy trudności (Pióro I–V).</li></ol>
+    <li>Trzy rozdziały, a na końcu każdego jeden z dwóch bossów; mapa pokazuje, który. Przegrana kończy wyprawę. Osiągnięcia odblokowują nowe ścieżki, a ukończone wyprawy – wyższe poziomy trudności (Pióro I–V).</li></ol>
     <table>${Object.keys(vals).sort((a, b) => a - b).map(v => `<tr><td><b>${v} pkt</b></td><td>${vals[v].join(' ')}</td></tr>`).join('')}</table></div>`;
 }
 
@@ -887,9 +892,9 @@ function showMenu() {
 const ACHK = 'literomancja.ach.v1';
 const ACH = {
   pierwsza: { n: 'Pierwsze zaklęcie', d: 'Wygraj pierwszą walkę.' },
-  byk: { n: 'Za rogi', d: 'Pokonaj Byka ortograficznego.', unlock: 'Odblokowuje ścieżkę Alchemia.' },
-  redaktor: { n: 'Do druku', d: 'Pokonaj Redaktora naczelnego.' },
-  kartka: { n: 'Koniec pustki', d: 'Pokonaj Białą kartkę i ukończ wyprawę.' },
+  byk: { n: 'Za rogi', d: 'Pokonaj bossa rozdziału I.', unlock: 'Odblokowuje ścieżkę Alchemia.' },
+  redaktor: { n: 'Do druku', d: 'Pokonaj bossa rozdziału II.' },
+  kartka: { n: 'Koniec pustki', d: 'Pokonaj bossa rozdziału III i ukończ wyprawę.' },
   ogonki: { n: 'Trzy ogonki', d: 'Ułóż słowo z co najmniej trzema literami z ogonkiem lub kreską.' },
   chrzaszcz: { n: 'W trzcinie', d: 'Ułóż słowo z czterema spółgłoskami pod rząd.' },
   osiem: { n: 'Pełna ręka', d: 'Ułóż słowo z co najmniej 8 liter.' },
@@ -929,7 +934,7 @@ function checkWordAch(ev) {
 function afterWin() {
   const f = run.fight; if (!f) return;
   unlockAch('pierwsza');
-  const k = f.enemy.key; if (k === 'byk' || k === 'redaktor' || k === 'kartka') unlockAch(k);
+  const k = f.enemy.key; if (L.ENEMIES[k].boss) unlockAch(['byk', 'redaktor', 'kartka'][run.chapter]);
   if (f.oneWord) unlockAch('jednym');
   if (L.ENEMIES[k].boss && f.noDamage) unlockAch('bezszwanku');
   if (run.stats.elites >= 3) unlockAch('elity');
@@ -944,6 +949,23 @@ function showAch() {
   const g = achGot();
   showOverlay(`<h3>Osiągnięcia (${Object.keys(g).filter(k => ACH[k]).length}/${Object.keys(ACH).length})</h3><div class="ach-list">${Object.entries(ACH).map(([k, a]) =>
     `<div class="ach${g[k] ? ' got' : ''}"><span class="medal">${g[k] ? '★' : '?'}</span><b>${esc(a.n)}</b><span>${esc(a.d)}${a.unlock ? ' ' + esc(a.unlock) : ''}</span></div>`).join('')}</div>
+    <button class="btn" data-close>Zamknij</button>`, e => { if (e.target.closest('[data-close]')) closeOverlay(); });
+}
+
+// ---------- wyprawy dnia ----------
+const dailyLog = () => store.get(DAILY) || {};   // { RRRRMMDD: wynik pierwszej ukończonej próby }
+const dailyStreak = () => L.streaks(Object.keys(dailyLog()), today());
+const dayCount = n => n + (n === 1 ? ' dzień' : ' dni');
+function recordDaily() {
+  const log = dailyLog(), day = run.seed.slice(1), st = run.stats; if (log[day]) return;
+  log[day] = { win: !!run.result.win, ch: run.chapter + 1, cls: run.cls, dmg: st.dmg, word: st.best ? st.best.w : '' };
+  store.set(DAILY, log);
+}
+function showDaily() {
+  const log = dailyLog(), days = Object.keys(log).sort().reverse(), s = dailyStreak();
+  showOverlay(`<h3>Wyprawy dnia</h3><p class="muted" style="margin:0">Rozegrane: ${days.length} · wygrane: ${days.filter(d => log[d].win).length} · seria: ${dayCount(s.now)} · najdłuższa: ${dayCount(s.best)}</p>
+    <div class="ach-list">${days.slice(0, 30).map(d => { const r = log[d]; return `<div class="ach${r.win ? ' got' : ''}"><span class="medal">${r.win ? '★' : r.ch}</span><b>${dayPl(d)} · ${r.win ? 'ukończona' : `rozdział ${r.ch}`}</b><span>${esc((L.CLASSES[r.cls] || {}).n || '')} · ${r.dmg} obrażeń${r.word ? ' · ' + esc(U(r.word)) : ''}</span></div>`; }).join('')}</div>
+    <p class="muted small" style="margin:0">Liczy się pierwsza ukończona próba danego dnia.</p>
     <button class="btn" data-close>Zamknij</button>`, e => { if (e.target.closest('[data-close]')) closeOverlay(); });
 }
 
@@ -985,7 +1007,7 @@ function recordBest() {
     b.wins = (b.wins || 0) + 1; b.pen = Math.max(max, 1);
     if (next > max && L.PENS[next]) b.pen = run.result.unlocked = next;
   }
-  if (run.daily) b.daily = today();
+  if (run.daily) { b.daily = run.seed.slice(1); recordDaily(); }
   store.set(BEST, b);
 }
 async function cast(guard) {
@@ -1083,6 +1105,7 @@ app.addEventListener('click', e => {
   const scr = t.closest('[data-scr]'); if (scr) { ui.tal = null; const i = +scr.dataset.scr; ui.scr = ui.scr === i ? null : i; return render(); }
   if (t.closest('#usescr')) return doScroll(ui.scr);
   if (t.closest('#achv')) return showAch();
+  if (t.closest('#dlog')) return showDaily();
   if (t.closest('#menu')) return showMenu();
   if (!run) {
     const cl = t.closest('[data-cls]'); if (cl && !cl.disabled) return startRun(false, cl.dataset.cls);

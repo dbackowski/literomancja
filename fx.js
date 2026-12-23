@@ -77,6 +77,26 @@
       <ellipse cx="61" cy="84" rx="6" ry="8" fill="#141118"/></g>`,
   };
   Object.assign(P, {
+    dyktando: `<g class="i-sway">
+      <rect x="22" y="20" width="76" height="88" rx="5" fill="#2f5d50" stroke="#1d3b33" stroke-width="2"/><rect x="29" y="27" width="62" height="74" rx="2" fill="${C.paper}"/>
+      <path d="M35 74 h50 M35 84 h50 M35 94 h34" stroke="#9db4d6" stroke-width="2"/><path d="M39 27 v74" stroke="${C.wax}" stroke-width="1.5"/>
+      ${eyes(51, 48, 73, 48, 7)}<path d="M43 38 l13 4 M81 38 l-13 4" stroke="${C.ink}" stroke-width="3.5" stroke-linecap="round"/>
+      <ellipse cx="62" cy="64" rx="8" ry="5" fill="${C.ink}"/>
+      <g transform="translate(74 2)"><path d="M4 0 h30 a4 4 0 0 1 4 4 v14 a4 4 0 0 1 -4 4 h-22 l-7 7 v-7 h-1 a4 4 0 0 1 -4 -4 v-14 a4 4 0 0 1 4 -4Z" fill="${C.gold}"/><text x="19" y="16" text-anchor="middle" font-family="Alegreya, serif" font-weight="800" font-size="14" fill="${C.ink}">rz/ż</text></g></g>`,
+    plagiator: `<g class="i-tap">
+      <path d="M24 112 C26 88 94 88 96 112Z" fill="#30293d"/>
+      <ellipse cx="60" cy="60" rx="27" ry="32" fill="#d8b89a"/>
+      <path d="M32 48 h56 v14 q-14 6 -28 0 q-14 6 -28 0Z" fill="#15121a"/>${eyes(48, 54, 72, 54, 5)}
+      <path d="M34 42 C34 16 86 16 86 42Z" fill="#4b3d68"/><rect x="28" y="38" width="64" height="7" rx="3.5" fill="#5a4790"/>
+      <path d="M50 78 q12 8 20 -2" stroke="${C.ink}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <g transform="rotate(12 94 92)"><rect x="80" y="76" width="26" height="32" rx="2" fill="${C.paper2}"/><rect x="84" y="72" width="26" height="32" rx="2" fill="${C.paper}"/><text x="97" y="95" text-anchor="middle" font-family="Alegreya Sans, sans-serif" font-weight="800" font-size="17" fill="${C.wax}">©</text></g></g>`,
+    krytyk: `<g class="i-breathe">
+      <path d="M22 112 C24 88 96 88 98 112Z" fill="#5c1a12"/><path d="M48 92 L60 104 L72 92Z" fill="${C.paper}"/>
+      <ellipse cx="60" cy="56" rx="29" ry="36" fill="#cdbfae"/><path d="M32 40 C36 12 84 12 88 40 C74 28 46 28 32 40Z" fill="#8c8794"/>
+      ${eyes(48, 54, 72, 54, 6)}<path d="M40 49 h16 M64 49 h16" stroke="#cdbfae" stroke-width="7"/><path d="M40 52 h16 M64 52 h16" stroke="${C.ink}" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="72" cy="55" r="10" fill="none" stroke="${C.gold}" stroke-width="2.5"/><path d="M82 58 q6 18 0 34" stroke="${C.gold}" stroke-width="1.5" fill="none"/>
+      <path d="M50 79 q10 -7 20 0" stroke="${C.ink}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <g transform="rotate(-10 22 30)"><circle cx="22" cy="28" r="16" fill="${C.paper}" stroke="${C.wax}" stroke-width="3"/><text x="22" y="34" text-anchor="middle" font-family="Alegreya, serif" font-weight="800" font-size="17" fill="${C.wax}">2−</text></g></g>`,
     przecinek: `<g class="i-sway">
       <path d="M78 66 C84 90 70 108 42 116 C58 100 64 88 62 74Z" fill="${C.night}" stroke="${C.violet}" stroke-width="2"/>
       <circle cx="60" cy="50" r="28" fill="${C.night}" stroke="${C.violet}" stroke-width="2"/>
@@ -188,7 +208,7 @@
   }
 
   // ---------- ataki wrogów ----------
-  const STYLE = { korektor: 'wipe', pleonazm: 'rings', kaligraf: 'redslash', kleks: 'splash', byk: 'charge', echo: 'rings', tautolog: 'rings', grafoman: 'pages', zecer: 'pages', cenzor: 'stamp', kartka: 'wipe', redaktor: 'redslash' };
+  const STYLE = { korektor: 'wipe', pleonazm: 'rings', kaligraf: 'redslash', kleks: 'splash', byk: 'charge', echo: 'rings', tautolog: 'rings', grafoman: 'pages', zecer: 'pages', cenzor: 'stamp', kartka: 'wipe', redaktor: 'redslash', dyktando: 'pages', plagiator: 'stamp', krytyk: 'redslash' };
   async function attack(key, portraitEl, k = 1) {
     const st = STYLE[key] || 'slash', p = center(portraitEl), W = innerWidth, H = innerHeight;
     const lunge = st === 'charge' ? 46 : 22;
@@ -216,7 +236,7 @@
         anim(e, [{ transform: 'translate(-50%,-50%) rotate(0) scale(.4)', opacity: 1 }, { transform: `translate(calc(-50% + ${tx}px), ${ty}px) rotate(${(Math.random() - .5) * 720}deg) scale(1)`, opacity: 0 }], { duration: 750, delay: i * 45, easing: 'cubic-bezier(.3,.1,.6,1)' }, k).then(() => e.remove());
       }
     } else if (st === 'stamp') {
-      const e = el('div', 'stampfx', 'OCENZUROWANO');
+      const e = el('div', 'stampfx', key === 'plagiator' ? 'SKOPIOWANO' : 'OCENZUROWANO');
       anim(e, [{ transform: 'translate(-50%,-50%) scale(2.4) rotate(-12deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-12deg)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-12deg)', opacity: 1, offset: .7 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1) rotate(-12deg)' }], { duration: 900 }, k).then(() => e.remove());
       shake(document.getElementById('app'), 5, k, 250);
     } else if (st === 'wipe') {

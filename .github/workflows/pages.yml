@@ -24,6 +24,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+      - name: Testy zasad
+        run: node tools/test.js
       # Bot rozgrywa po 5 wypraw każdą ścieżką; wyjątek albo zapętlona wyprawa zatrzymuje wdrożenie.
       - name: Smoke test
         run: |

@@ -22,4 +22,36 @@ for (let i = 0; i < 2000; i++) {
   const r = L.newRun('a' + i, false, 'poezja'); r.event = { id: 'antykwariat', data: null, result: null };
   L.eventChoose(r, 0); assert.strictEqual(r.talismans.length, 1); assert.notStrictEqual(r.talismans[0], 'rymopis');
 }
+// Bossowie: każdy z sześciu się trafia, a w walce czeka ten, którego pokazuje mapa.
+const seen = new Set();
+for (let i = 0; i < 60; i++) for (let ch = 0; ch < 3; ch++) {
+  const r = L.newRun('b' + i, false); r.chapter = ch; r.row = L.MAP_ROWS - 1; const boss = L.bossOf(r);
+  L.enterNode(r, L.MAP_ROWS, 0); assert.strictEqual(r.fight.enemy.key, boss); seen.add(boss);
+}
+assert.strictEqual(seen.size, 6);
+
+// Punktacja i zasady wrogów. fight() daje walkę z wybranym wrogiem i ręką z podanych liter.
+globalThis.dict = { has: () => true };
+function fight(key, hand) {
+  const r = L.newRun('t', false, 'kaligrafia'); r.talismans = []; L.enterNode(r, ...L.available(r)[0]);
+  const f = r.fight; f.enemy = { key, hp: 500, hpMax: 500, armor: 0, step: 0, rage: 0, atkS: 1 }; f.blot = f.need = f.last = f.ban = null; f.tmp = {};
+  r.bag = [...hand].map((ch, i) => ({ id: i + 1, ch, mod: null })); f.hand = r.bag.map(t => t.id); f.draw = []; f.discard = []; r.hp = r.hpMax = 9999;
+  return r;
+}
+const dmg = (r, w) => L.evaluate(r, L.assign(r, r.fight.hand, w)).dmg;
+const cast = (r, w, guard) => L.play(r, L.assign(r, r.fight.hand, w), guard);
+assert.strictEqual(dmg(fight('literowka', 'kotyabcd'), 'kot'), 5);          // (2+1+2) × 1
+assert.strictEqual(dmg(fight('literowka', 'kotyabcd'), 'koty'), 11);        // 7 × 1,5 = 10,5
+assert.strictEqual(dmg(fight('byk', 'kotyabcd'), 'kot'), 0);
+{ const r = fight('dyktando', 'kotyabcd'); r.fight.need = 'y'; assert.strictEqual(dmg(r, 'koty'), 11); assert.strictEqual(dmg(r, 'kot'), 3); }
+{ const r = fight('plagiator', 'kotykoty'); assert.strictEqual(cast(r, 'kot').dmg, 5); assert.strictEqual(dmg(r, 'koty'), 3); }   // zostaje tylko y: 2 × 1,5
+{ const r = fight('krytyk', 'kotykoty'); cast(r, 'kot'); assert.strictEqual(dmg(r, 'koty'), 5); assert.strictEqual(dmg(r, 'toky'), 11); }
+{ const r = fight('literowka', 'kotyabcd'), ev = cast(r, 'koty', true); assert.strictEqual(ev.hit, 0); assert.strictEqual(ev.guardArmor, 4); }
+{ const r = fight('literowka', 'kotykoty'); cast(r, 'kot'); assert.strictEqual(cast(r, 'kot'), null); }   // powtórka w tej samej walce
+
+// Serie wypraw dnia: przełom miesiąca i roku, przerwa, jeszcze nierozegrane dzisiaj.
+assert.deepStrictEqual(L.streaks(['20261231', '20270101', '20261230'], '20270101'), { now: 3, best: 3 });
+assert.deepStrictEqual(L.streaks(['20260227', '20260228', '20260301'], '20260302'), { now: 3, best: 3 });
+assert.deepStrictEqual(L.streaks(['20260301', '20260302', '20260305'], '20260308'), { now: 0, best: 2 });
+assert.deepStrictEqual(L.streaks([], '20260308'), { now: 0, best: 0 });
 console.log('OK');

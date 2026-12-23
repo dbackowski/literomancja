@@ -1,5 +1,7 @@
 # Literomancja
 
+[![Testy i wdrożenie](https://github.com/dbackowski/literomancja/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/dbackowski/literomancja/actions/workflows/pages.yml)
+
 Roguelike ze słowami po polsku.
 
 ![Literomancja – walka z Bykiem ortograficznym, w polu zaklęcia słowo MARCA](docs/screenshot.png)
@@ -30,6 +32,8 @@ Potem otwórz http://localhost:8000/
 | `web/` | Manifest, service worker, ikony i czcionki (offline) dla PWA. |
 | `slowa.bin` | Słownik: 1 158 358 słów (2–10 liter), kodowanie prefiksowe + gzip. 106 153 z nich ma znacznik „popularne” – Wyrocznia podpowiada je w pierwszej kolejności. |
 | `tools/build_dict.py` | Buduje `slowa.bin` z listy SJP.PL i oznacza słowa popularne (Morfeusz 2 + KWJP + `wordfreq`). |
+| `tools/test.js` | Testy zasad: `node tools/test.js`. |
+| `tools/sim.js` | Symulacja balansu: boty rozgrywają całe wyprawy. |
 | `tools/icons.js` | Renderuje ikony PNG (wymaga Playwright). |
 | `docs/screenshot.sh` | Odtwarza `docs/screenshot.png` (zrzut do README) w Chrome bez okna. |
 

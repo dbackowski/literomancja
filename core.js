@@ -164,25 +164,28 @@
     kleks: { n: 'Kleks', hp: 40, pat: [['atk', 2], ['atk', 6]], pass: 'Co turę zakleja jedną płytkę w ręce. Zaklejonej nie da się użyć.', blot: 1 },
     chochlik: { n: 'Chochlik drukarski', hp: 38, pat: [['atk', 4], ['atk', 4], ['atk', 5]], pass: 'Co turę podmienia literę na jednej płytce w ręce (do końca walki).', swap: 1 },
     byk: { n: 'Byk ortograficzny', hp: 70, boss: 1, pat: [['atk', 5], ['atk', 5], ['def', 10], ['atk', 11]], pass: 'Słowa krótsze niż 4 litery nie zadają mu obrażeń.', minLen: 4 },
-    cenzor: { n: 'Cenzor', hp: 60, pat: [['atk', 6], ['atk', 7], ['def', 10]], pass: 'Wybiera zakazaną literę. Słowa z nią zadają połowę obrażeń.', ban: 1 },
-    echo: { n: 'Echo', hp: 55, pat: [['atk', 6], ['atk', 8]], pass: 'Odbija w ciebie 20% zadanych mu obrażeń.', reflect: 0.2 },
-    purysta: { n: 'Purysta językowy', hp: 62, pat: [['atk', 6], ['end', 2], ['atk', 6], ['atk', 9]], pass: 'Słowa bez polskich znaków (ą ć ę ł ń ó ś ź ż) zadają o 30% mniej.', pure: 1 },
+    dyktando: { n: 'Dyktando', hp: 64, boss: 1, pat: [['atk', 5], ['atk', 6], ['def', 8], ['atk', 9]], pass: 'Co turę dyktuje literę z twojej ręki. Słowa bez niej zadają połowę obrażeń.', dict: 1 },
+    cenzor: { n: 'Cenzor', hp: 66, pat: [['atk', 7], ['atk', 8], ['def', 10]], pass: 'Wybiera zakazaną literę. Słowa z nią zadają połowę obrażeń.', ban: 1 },
+    echo: { n: 'Echo', hp: 60, pat: [['atk', 7], ['atk', 9]], pass: 'Odbija w ciebie 20% zadanych mu obrażeń.', reflect: 0.2 },
+    purysta: { n: 'Purysta językowy', hp: 68, pat: [['atk', 7], ['end', 2], ['atk', 7], ['atk', 10]], pass: 'Słowa bez polskich znaków (ą ć ę ł ń ó ś ź ż) zadają o 30% mniej.', pure: 1 },
     redaktor: { n: 'Redaktor naczelny', hp: 120, boss: 1, pat: [['atk', 8], ['cut', 2], ['atk', 9], ['def', 12], ['atk', 13]], pass: '„Za krótko!” Każde słowo krótsze niż 5 liter leczy go o 6 PŻ.', short: [5, 6] },
+    plagiator: { n: 'Plagiator', hp: 135, boss: 1, pat: [['atk', 9], ['atk', 11], ['def', 12], ['atk', 14]], pass: '„To już moje!” Litery z twojego poprzedniego słowa są warte 0 pkt.', copycat: 1 },
     tautolog: { n: 'Tautolog', hp: 105, pat: [['atk', 9], ['end', 2], ['atk', 11], ['def', 16]], pass: 'Nie przyjmuje słów, które padły już w tej wyprawie.', runBan: 1 },
     zecer: { n: 'Zecer', hp: 110, pat: [['atk', 10], ['atk', 12], ['cut', 2]], pass: 'Rozsypał czcionki: masz o jedną płytkę mniej w ręce.', hand: -1 },
     grafoman: { n: 'Grafoman', hp: 110, pat: [['atk', 6]], pass: 'Rozpisuje się: każdy jego atak jest o 2 silniejszy od poprzedniego.', rage: 2 },
     przecinek: { n: 'Przecinek', hp: 32, pat: [['atk', 2, 2], ['atk', 2, 2], ['def', 5]], pass: 'Wtrąca się: każdy jego atak trafia dwa razy.' },
-    anglicyzm: { n: 'Anglicyzm', hp: 58, pat: [['atk', 7], ['atk', 7], ['def', 10]], pass: '„Sorry, nie rozumiem.” Słowa z polskimi znakami (ą ć ę ł ń ó ś ź ż) zadają o 30% mniej.', anti: 1 },
+    anglicyzm: { n: 'Anglicyzm', hp: 64, pat: [['atk', 8], ['atk', 8], ['def', 10]], pass: '„Sorry, nie rozumiem.” Słowa z polskimi znakami (ą ć ę ł ń ó ś ź ż) zadają o 30% mniej.', anti: 1 },
     pleonazm: { n: 'Pleonazm', hp: 108, pat: [['atk', 6, 2], ['def', 14], ['atk', 7, 2]], pass: 'Powtarza się dwa razy: każdy atak trafia podwójnie.' },
     kaligraf: { n: 'Kaligraf', hp: 58, elite: 1, pat: [['atk', 5], ['def', 8], ['atk', 8]], pass: 'Ceni tylko długie, piękne słowa. Słowa krótsze niż 5 liter zadają połowę obrażeń.', halfBelow: 5 },
     zapozyczenie: { n: 'Zapożyczenie', hp: 54, elite: 1, pat: [['atk', 5], ['atk', 6], ['def', 7]], pass: 'Co turę pożycza jedną płytkę z twojej ręki i oddaje dopiero po walce.', steal: 1 },
     korektor: { n: 'Korektor w płynie', hp: 56, elite: 1, pat: [['atk', 6], ['atk', 6], ['def', 8], ['atk', 7]], pass: 'Co turę zamalowuje jedną płytkę w ręce: do końca walki jest warta 0 pkt.', zero: 1 },
-    kartka: { n: 'Biała kartka', hp: 200, boss: 1, pat: [['atk', 11], ['atk', 12], ['def', 20], ['atk', 18]], pass: 'Co dwie tury odbiera ci jedną płytkę z ręki (najmniej 5).', shrink: 1 },
+    kartka: { n: 'Biała kartka', hp: 180, boss: 1, pat: [['atk', 10], ['atk', 11], ['def', 18], ['atk', 17]], pass: 'Co dwie tury odbiera ci jedną płytkę z ręki (najmniej 5).', shrink: 1 },
+    krytyk: { n: 'Krytyk literacki', hp: 240, boss: 1, pat: [['atk', 13], ['cut', 2], ['atk', 15], ['def', 20], ['atk', 21]], pass: '„To już było.” Kolejne słowo na tę samą literę zadaje połowę obrażeń.', bored: 1 },
   };
   const CHAPTERS = [
-    { n: 'Rozdział I · Brudnopis', pool: ['literowka', 'kleks', 'chochlik', 'przecinek'], boss: 'byk' },
-    { n: 'Rozdział II · Korekta', pool: ['cenzor', 'echo', 'purysta', 'anglicyzm'], boss: 'redaktor' },
-    { n: 'Rozdział III · Rękopis', pool: ['tautolog', 'zecer', 'grafoman', 'pleonazm'], boss: 'kartka' },
+    { n: 'Rozdział I · Brudnopis', pool: ['literowka', 'kleks', 'chochlik', 'przecinek'], bosses: ['byk', 'dyktando'] },
+    { n: 'Rozdział II · Korekta', pool: ['cenzor', 'echo', 'purysta', 'anglicyzm'], bosses: ['redaktor', 'plagiator'] },
+    { n: 'Rozdział III · Rękopis', pool: ['tautolog', 'zecer', 'grafoman', 'pleonazm'], bosses: ['kartka', 'krytyk'] },
   ];
   const ELITES = ['kaligraf', 'zapozyczenie', 'korektor'];
   const ELITE_HP = [1, 1.8, 2.6], ELITE_ATK = [1, 1.4, 1.7];
@@ -257,12 +260,14 @@
   }
   const has = (run, id) => run.talismans.includes(id);
   const handSize = (run, f) => { let n = 8 + (has(run, 'dlon') ? 1 : 0); if (f) { n += ENEMIES[f.enemy.key].hand || 0; n -= f.shrunk || 0; } return Math.max(5, n); };
+  // Boss rozdziału wynika z ziarna wyprawy, żeby mapa mogła go pokazać z góry.
+  const bossOf = run => pick({ rng: hashStr(run.seed + ':boss:' + run.chapter) }, CHAPTERS[run.chapter].bosses);
   const nodeType = run => (mapNode(run) || { type: 'fight' }).type;
 
   function startFight(run) {
     const ch = CHAPTERS[run.chapter], nt = nodeType(run), boss = nt === 'boss', elite = nt === 'elite';
     const pool = elite ? ELITES : ch.pool;
-    let key = boss ? ch.boss : pick(run, pool);
+    let key = boss ? bossOf(run) : pick(run, pool);
     if (!boss && run.lastEnemy === key) key = pick(run, pool);
     run.lastEnemy = key;
     const E = ENEMIES[key];
@@ -288,6 +293,7 @@
   function turnStart(run) {
     const f = run.fight, E = ENEMIES[f.enemy.key];
     f.blot = null; f.fx = [];
+    if (E.dict) f.need = pick(run, f.hand.map(id => tileCh(run, id)).filter(ch => ch !== '#' && ch !== '?')) || null;
     if (E.blot && f.hand.length) { f.blot = pick(run, f.hand); f.fx.push({ t: 'blot', id: f.blot }); }
     if (E.steal && f.hand.length > 3) { const cand = f.hand.filter(id => id !== f.blot); const id = pick(run, cand); f.hand.splice(f.hand.indexOf(id), 1); f.stolen.push(id); f.fx.push({ t: 'steal', id, ch: tileCh(run, id) }); f.log.push(`Zapożyczenie pożyczyło ${tileCh(run, id).toUpperCase()}.`); }
     if (E.zero) { const cand = f.hand.filter(id => !f.zero.includes(id)); if (cand.length) { const id = pick(run, cand); f.zero.push(id); f.fx.push({ t: 'zero', id }); } }
@@ -300,6 +306,8 @@
     return { t, v: Math.round((t === 'atk' ? v + f.enemy.rage : v) * s), n: n || 1 };
   }
 
+  // Płytka warta 0 pkt: zamalowana przez Korektora albo z literą, którą przywłaszczył Plagiator.
+  function worthless(run, id, ch) { const f = run.fight; return !!f && ((f.zero || []).includes(id) || !!(ENEMIES[f.enemy.key].copycat && f.last && f.last.includes(ch))); }
   // sel: [{id, ch}] – ch istotne dla płytek '?'
   function selWord(run, sel) { return sel.map(s => s.ch).join(''); }
   function evaluate(run, sel) {
@@ -311,7 +319,7 @@
     sel.forEach((s, i) => {
       const t = tileById(run, s.id); let v = t.ch === '?' ? 0 : VAL[s.ch] || 0;
       if (t.mod === 'gold') v *= has(run, 'alchemik') ? 5 : 3;
-      if (f && f.zero && f.zero.includes(s.id)) v = 0;
+      if (worthless(run, s.id, s.ch)) v = 0;
       c.base += v;
       if (t.mod === 'fire') { c.mult += 1; fire++; }
       if (t.mod === 'heal') c.heal += 3;
@@ -329,6 +337,10 @@
     if (E.minLen && L < E.minLen) { c.x = 0; c.notes.push('Byk: za krótkie'); snap('enemy', n0); }
     n0 = c.notes.length;
     if (E.ban && w.includes(f.ban)) { c.x *= 0.5; c.notes.push(`Cenzor ×0,5`); snap('enemy', n0); }
+    n0 = c.notes.length;
+    if (E.dict && f.need && !w.includes(f.need)) { c.x *= 0.5; c.notes.push('Dyktando ×0,5'); snap('enemy', n0); }
+    n0 = c.notes.length;
+    if (E.bored && f.used.some(u => u[0] === w[0])) { c.x *= 0.5; c.notes.push('Krytyk ×0,5'); snap('enemy', n0); }
     n0 = c.notes.length;
     if (E.anti && [...w].some(ch => DIAC.has(ch))) { c.x *= 0.7; c.notes.push('Anglicyzm ×0,7'); snap('enemy', n0); }
     n0 = c.notes.length;
@@ -659,6 +671,16 @@
     if (o.t === 'ink') return { title: `+${o.n} atramentu`, text: 'Do wydania w kramie.', kind: 'Atrament' };
   }
 
+  // ---------- wyprawy dnia ----------
+  const dayKey = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  // Serie kolejnych dni (klucze RRRRMMDD). Bieżąca trwa, dopóki nie minie cały dzień bez wyprawy.
+  function streaks(days, today) {
+    const after = k => dayKey(new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6) + 1));
+    let n = 0, best = 0, prev = null;
+    for (const k of days.slice().sort()) { n = prev && after(prev) === k ? n + 1 : 1; best = Math.max(best, n); prev = k; }
+    return { now: prev && (prev === today || after(prev) === today) ? n : 0, best };
+  }
+
   G.LM = { reroll, rerollPrice, PENS, GUARD, guardOf, SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
-    advance, apply, describe, dailyClass, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
+    advance, apply, describe, dailyClass, bossOf, worthless, dayKey, streaks, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
 })(typeof window !== 'undefined' ? window : globalThis);
