@@ -41,7 +41,11 @@ if '--web' in sys.argv:
     html = '<!doctype html>\n<html lang="pl">\n<head>\n<meta charset="utf-8">\n' + html.replace('<div id="app">', '</head>\n<body>\n<div id="app">', 1) + '\n</body>\n</html>\n'
     (out / 'index.html').write_text(html, encoding='utf-8')
     files = ['./', 'index.html'] + sorted(str(p.relative_to(out)) for p in out.rglob('*') if p.is_file() and p.name not in ('index.html', 'OFL.txt'))
-    ver = hashlib.sha1(b''.join((out / f).read_bytes() for f in files[1:])).hexdigest()[:10]
+    # Wersja pamięci offline zależy od treści gry, a nie od daty i commita (LM_VER): wdrożenie samej dokumentacji nie budzi aktualizacji.
+    label = f"window.LM_VER='{ver}'".encode()
+    data = {f: (out / ('index.html' if f == './' else f)).read_bytes() for f in files}
+    ver = hashlib.sha1(b''.join(data[f].replace(label, b'') for f in files[1:])).hexdigest()[:10]
+    files = [f'{f}?v={ver if f in ("./", "index.html") else hashlib.sha1(data[f]).hexdigest()[:10]}' for f in files]
     sw = (d / 'web' / 'sw.js').read_text(encoding='utf-8').replace('__VERSION__', ver).replace('__FILES__', json.dumps(files))
     (out / 'sw.js').write_text(sw, encoding='utf-8')
     shutil.copy(d / 'web' / 'fonts' / 'OFL.txt', out / 'fonts' / 'OFL.txt')

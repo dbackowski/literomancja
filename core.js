@@ -400,9 +400,10 @@
     else if (it.t === 'atk') {
       ev.hits = []; ev.taken = 0; ev.absorbed = 0;
       for (let i = 0; i < it.n; i++) { const taken = hurtPlayer(run, it.v); ev.hits.push({ taken, absorbed: it.v - taken }); ev.taken += taken; ev.absorbed += it.v - taken; }
+      f.log.push(`${E.n} atakuje: −${ev.taken} PŻ${ev.absorbed ? ` (${ev.absorbed} zatrzymał pancerz)` : ''}.`);
       if (E.rage) en.rage += E.rage;
     }
-    else if (it.t === 'def') { en.armor = it.v; ev.enemyArmor = it.v; }
+    else if (it.t === 'def') { en.armor = it.v; ev.enemyArmor = it.v; f.log.push(`${E.n} osłania się: ${it.v} pancerza.`); }
     else if (it.t === 'cut') { f.curse = { t: 'cut', v: it.v, left: 1 }; f.log.push(`${E.n}: następne słowo liczy się jak o ${it.v} litery krótsze.`); }
     else if (it.t === 'end') { f.curse = { t: 'end', ch: pick(run, [...'aeiyo']), left: it.v }; f.log.push(`${E.n}: zakazana końcówka -${f.curse.ch}.`); }
     f.armor = 0; en.step++; f.turn++;
@@ -681,6 +682,29 @@
     return { now: prev && (prev === today || after(prev) === today) ? n : 0, best };
   }
 
+  // ---------- kopia postępu ----------
+  // p: { ach: { id: RRRRMMDD }, best: { dmg, word, wdmg, wins, pen, daily }, daily: { RRRRMMDD: { win, ch, cls, dmg, word } } }
+  const CODE = 'LM1.';
+  const packProgress = p => CODE + btoa(Array.from(new TextEncoder().encode(JSON.stringify(p)), b => String.fromCharCode(b)).join(''));
+  // Łączy kod z obecnym postępem (niczego nie odbiera). Kod może pochodzić od kogokolwiek, więc przechodzą tylko sprawdzone pola. Zły kod: null.
+  function mergeProgress(mine, code, achIds) {
+    let p; code = String(code).replace(/\s+/g, '');
+    if (!code.startsWith(CODE)) return null;
+    try { p = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code.slice(CODE.length)), c => c.charCodeAt(0)))); } catch (e) { return null; }
+    if (!p || typeof p !== 'object') return null;
+    const obj = x => (x && typeof x === 'object' ? x : {});
+    const num = (x, max = 1e9) => (Number.isInteger(x) && x > 0 && x <= max ? x : 0);
+    const day = x => typeof x === 'string' && /^\d{8}$/.test(x) && dayKey(new Date(+x.slice(0, 4), +x.slice(4, 6) - 1, +x.slice(6))) === x;
+    const word = x => (typeof x === 'string' && x.length <= MAXLEN && [...x].every(c => ALPHA.includes(c)) ? x : '');
+    const ach = { ...mine.ach }, best = { ...mine.best }, daily = { ...mine.daily }, b = obj(p.best);
+    for (const id of achIds) { const d = obj(p.ach)[id]; if (day(d) && !(ach[id] <= d)) ach[id] = d; }
+    for (const [k, max] of [['dmg'], ['wins'], ['pen', PENS.length - 1]]) { const v = Math.max(num(best[k]), num(b[k], max)); if (v) best[k] = v; }
+    if (word(b.word) && num(b.wdmg) > num(best.wdmg)) { best.word = b.word; best.wdmg = b.wdmg; }
+    if (day(b.daily) && !(best.daily >= b.daily)) best.daily = b.daily;
+    for (const [d, r] of Object.entries(obj(p.daily))) if (day(d) && !daily[d] && r && num(r.ch, CHAPTERS.length) && Object.keys(CLASSES).includes(r.cls)) daily[d] = { win: r.win === true, ch: r.ch, cls: r.cls, dmg: num(r.dmg), word: word(r.word) };
+    return { ach, best, daily };
+  }
+
   G.LM = { reroll, rerollPrice, PENS, GUARD, guardOf, SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
-    advance, apply, describe, dailyClass, bossOf, worthless, dayKey, streaks, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
+    advance, apply, describe, dailyClass, bossOf, worthless, dayKey, streaks, packProgress, mergeProgress, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
 })(typeof window !== 'undefined' ? window : globalThis);

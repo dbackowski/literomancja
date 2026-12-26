@@ -295,10 +295,14 @@ body.noanim .tile.deal, body.noanim .tile.flip, body.noanim .tile.blotting::afte
 .seg .btn[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 380px) { .actions { grid-template-columns: repeat(2, 1fr); } .hp .bar { width: 64px; } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dialog:focus { outline: none; }
+.code { width: 100%; box-sizing: border-box; font: 12px/1.4 monospace; background: #0f0d14; color: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; resize: vertical; }
 </style>
 
 <div id="app"><div class="loading">Wczytuję słownik…</div></div>
 <div id="ovl"></div>
+<div id="live" class="sr" role="status" aria-live="polite"></div>
 <div id="upd" hidden>Jest nowa wersja gry <button class="btn main" id="reload">Odśwież</button></div>
 
 <script>/*CORE*/</script>
@@ -356,12 +360,48 @@ function tileHTML(t, ch, extra = '', attrs = '') {
   if (t.ch === '#') return `<button class="tile curse${extra}" ${attrs} aria-label="Kleks, bezużyteczna płytka">#<sub>0</sub></button>`;
   const mod = t.mod ? ' m-' + t.mod : '';
   const blank = t.ch === '?';
-  const v = blank ? 0 : L.VAL[ch];
-  return `<button class="tile${mod}${blank ? ' blank' : ''}${extra}" ${attrs} aria-label="${U(ch)}${t.mod ? ', ' + L.MODS[t.mod].n.toLowerCase() : ''}">${U(ch)}<sub>${t.mod === 'gold' ? v * (run.talismans.includes('alchemik') ? 5 : 3) : v}</sub></button>`;
+  const base = blank ? 0 : L.VAL[ch], v = t.mod === 'gold' ? base * (run.talismans.includes('alchemik') ? 5 : 3) : base;
+  const state = / zeroed/.test(extra) ? ', warta 0' : `, ${v} pkt`;
+  return `<button class="tile${mod}${blank ? ' blank' : ''}${extra}" ${attrs} aria-label="${blank ? 'Dowolna litera' : U(ch)}${t.mod ? ', ' + L.MODS[t.mod].n.toLowerCase() : ''}${state}${/ used/.test(extra) ? ', w słowie' : ''}${/ blot/.test(extra) ? ', zaklejona' : ''}">${U(ch)}<sub>${v}</sub></button>`;
 }
 
 // ---------- ekrany ----------
 function render() {
+  const key = focusKey(app);
+  draw(); refocus(app, key); announce();
+}
+// Każde odświeżenie podmienia cały ekran, więc fokus klawiatury i czytnika trzeba przywrócić na ten sam przycisk.
+function focusKey(root) {
+  const e = document.activeElement; if (!e || e === root || !root.contains(e)) return null;
+  if (e.id) return '#' + e.id;
+  const a = [...e.attributes].find(a => a.name.startsWith('data-')); return a ? `[${a.name}="${a.value}"]` : null;
+}
+function refocus(root, key) {
+  if (!key) return false;
+  let e = root.querySelector(key); if (!e || e.disabled) e = root.querySelector('[data-hand]');
+  if (e) e.focus({ preventScroll: true });
+  return !!e;
+}
+// Komunikaty dla czytników ekranu: nowe wpisy dziennika, stan walki, układane słowo, tytuł nowego ekranu.
+const said = { fight: null, log: 0, word: '', head: '' }; let sayTimer;
+function say(text) { const el = $('#live'); el.textContent = ''; clearTimeout(sayTimer); sayTimer = setTimeout(() => (el.textContent = text), 60); }
+function announce() {
+  const f = run && run.fight, out = [], text = s => { const e = app.querySelector(s); return e ? e.textContent.replace(/[⚔⛨✂✎…]/g, '').trim() : ''; };
+  const head = text('.e-name') || text('h2') || text('h1'), fresh = f && said.fight !== f;
+  if (head !== said.head || fresh) out.push(head + '.');
+  if (f) {
+    if (fresh) { said.log = Math.max(0, f.log.length - 3); out.push(text('.e-pass')); }
+    const news = f.log.slice(said.log); out.push(...news);
+    if (run.screen === 'fight' && (fresh || news.length)) out.push(`Masz ${run.hp} z ${run.hpMax} PŻ. Wróg ma ${f.enemy.hp} z ${f.enemy.hpMax} PŻ. Zamiar: ${text('#intent')}.`);
+    said.log = f.log.length;
+  }
+  const word = run && run.screen === 'fight' && sel.length > 1 ? sel.map(s => s.id + s.ch).join() : '';
+  if (word && word !== said.word) { const c = L.evaluate(run, sel); out.push(`${c.w}: ${c.ok ? c.dmg + ' obrażeń' : c.why}`); }
+  if (run && run.screen === 'event' && run.event.result) out.push(text('.result'));
+  Object.assign(said, { fight: f || null, word, head });
+  if (out.length) say(out.filter(Boolean).join(' '));
+}
+function draw() {
   checkRunAch();
   $('#upd').hidden = !ui.update || !!(run && run.screen === 'fight');   // nie przerywamy walki
   if (!run) return renderTitle();
@@ -787,6 +827,7 @@ function renderTitle() {
       ${ui.install ? '<button class="btn" id="install">Zainstaluj grę na urządzeniu<small>działa też bez internetu</small></button>' : ''}
       ${Object.keys(dailyLog()).length ? `<button class="btn ghost" id="dlog">Historia wypraw dnia · seria: ${dayCount(dailyStreak().now)}</button>` : ''}
       <button class="btn ghost" id="achv">Osiągnięcia · ${Object.keys(achGot()).filter(k => ACH[k]).length}/${Object.keys(ACH).length}</button>
+      <button class="btn ghost" id="backup">Kopia postępu</button>
       <button class="btn ghost" id="rules">${ui.rules ? 'Ukryj zasady' : 'Jak grać'}</button>
     </div>
     ${ui.rules ? rulesHTML() : ''}
@@ -813,7 +854,9 @@ function rulesHTML() {
 // ---------- okna ----------
 function showOverlay(html, onClick) {
   if (!ovl.innerHTML) try { history.pushState({ lmOverlay: 1 }, ''); } catch (e) {}
-  ovl.innerHTML = `<div class="overlay" id="ov"><div class="dialog" role="dialog" aria-modal="true">${html}</div></div>`;
+  const key = focusKey(ovl);
+  ovl.innerHTML = `<div class="overlay" id="ov"><div class="dialog" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;
+  if (!refocus(ovl, key)) $('#ov .dialog').focus();
   $('#ov').onclick = e => { if (e.target.id === 'ov') return closeOverlay(); onClick && onClick(e); };
 }
 function closeOverlay() {
@@ -869,6 +912,7 @@ function showMenu() {
     <button class="btn" data-a="sound">Dźwięk: ${settings.sound ? 'włączony' : 'wyłączony'}</button>
     ${navigator.vibrate ? `<button class="btn" data-a="vibrate">Wibracje: ${settings.vibrate ? 'włączone' : 'wyłączone'}</button>` : ''}
     <button class="btn" data-a="rules">Zasady i wartości liter</button>
+    <button class="btn" data-a="backup">Kopia postępu</button>
     <button class="btn" data-a="home">Wróć do ekranu tytułowego (wyprawa zostanie zapisana)</button>
     <button class="btn wax" data-a="quit">Porzuć wyprawę</button>
     <button class="btn ghost" data-a="close">Zamknij</button>
@@ -879,6 +923,7 @@ function showMenu() {
     if (k === 'sound') { settings.sound = !settings.sound; applySettings(); if (settings.sound) FX.sfx('tal'); render(); return showMenu(); }
     if (k === 'vibrate') { settings.vibrate = !settings.vibrate; applySettings(); buzz(30); return showMenu(); }
     if (k === 'close') closeOverlay();
+    if (k === 'backup') showBackup();
     if (k === 'rules') showOverlay(rulesHTML() + '<button class="btn" data-close>Zamknij</button>', e => { if (e.target.closest('[data-close]')) closeOverlay(); });
     if (k === 'home') { save(); run = null; sel = []; closeOverlay(); render(); }
     if (k === 'quit') { showOverlay(`<h3>Porzucić wyprawę?</h3><p class="muted">Postęp przepadnie.</p><div class="actions" style="grid-template-columns:1fr 1fr"><button class="btn" data-close>Nie</button><button class="btn wax" data-yes>Tak, porzuć</button></div>`, e => {
@@ -967,6 +1012,32 @@ function showDaily() {
     <div class="ach-list">${days.slice(0, 30).map(d => { const r = log[d]; return `<div class="ach${r.win ? ' got' : ''}"><span class="medal">${r.win ? '★' : r.ch}</span><b>${dayPl(d)} · ${r.win ? 'ukończona' : `rozdział ${r.ch}`}</b><span>${esc((L.CLASSES[r.cls] || {}).n || '')} · ${r.dmg} obrażeń${r.word ? ' · ' + esc(U(r.word)) : ''}</span></div>`; }).join('')}</div>
     <p class="muted small" style="margin:0">Liczy się pierwsza ukończona próba danego dnia.</p>
     <button class="btn" data-close>Zamknij</button>`, e => { if (e.target.closest('[data-close]')) closeOverlay(); });
+}
+
+// ---------- kopia postępu ----------
+const progress = () => ({ ach: achGot(), best: store.get(BEST) || {}, daily: dailyLog() });
+function showBackup() {
+  showOverlay(`<h3>Kopia postępu</h3>
+    <p class="muted" style="margin:0">Kod zawiera osiągnięcia, rekordy, poziomy trudności i historię wypraw dnia. Trwająca wyprawa i ustawienia do niego nie wchodzą. Wczytany kod łączy się z obecnym postępem, więc nic nie przepadnie.</p>
+    <textarea class="code" id="bcode" rows="3" readonly aria-label="Kod twojego postępu">${esc(L.packProgress(progress()))}</textarea>
+    <button class="btn" data-copy>Kopiuj kod</button>
+    <textarea class="code" id="bin" rows="3" aria-label="Wklej kod do wczytania" placeholder="Wklej tu kod z innego urządzenia" autocomplete="off" spellcheck="false"></textarea>
+    <button class="btn main" data-load>Wczytaj kod</button>
+    <p id="bmsg" role="status" style="margin:0"></p>
+    <button class="btn ghost" data-close>Zamknij</button>`, e => {
+    const msg = t => ($('#bmsg').textContent = t);
+    if (e.target.closest('[data-close]')) return closeOverlay();
+    if (e.target.closest('[data-copy]')) {
+      const manual = () => { $('#bcode').select(); msg('Zaznaczone – skopiuj ręcznie.'); };
+      try { navigator.clipboard.writeText($('#bcode').value).then(() => msg('Skopiowano.'), manual); } catch (err) { manual(); }
+    }
+    if (e.target.closest('[data-load]')) {
+      const p = L.mergeProgress(progress(), $('#bin').value, Object.keys(ACH));
+      if (!p) return msg('To nie jest poprawny kod. Sprawdź, czy jest wklejony w całości.');
+      store.set(ACHK, p.ach); store.set(BEST, p.best); store.set(DAILY, p.daily);
+      $('#bcode').value = L.packProgress(p); $('#bin').value = ''; msg('Wczytano postęp.'); render();
+    }
+  });
 }
 
 // ---------- akcje ----------
@@ -1106,6 +1177,7 @@ app.addEventListener('click', e => {
   if (t.closest('#usescr')) return doScroll(ui.scr);
   if (t.closest('#achv')) return showAch();
   if (t.closest('#dlog')) return showDaily();
+  if (t.closest('#backup')) return showBackup();
   if (t.closest('#menu')) return showMenu();
   if (!run) {
     const cl = t.closest('[data-cls]'); if (cl && !cl.disabled) return startRun(false, cl.dataset.cls);
@@ -1161,6 +1233,7 @@ app.addEventListener('click', e => {
   }
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && ovl.innerHTML) { e.preventDefault(); return closeOverlay(); }
   if (run && run.screen === 'map' && (e.key === 'Enter' || e.key === ' ')) { const n = e.target.closest && e.target.closest('[data-node]'); if (n) { e.preventDefault(); const [r, c] = n.dataset.node.split(',').map(Number); return chooseNode(r, c); } }
   if (!run || run.screen !== 'fight' || ovl.innerHTML || e.ctrlKey || e.metaKey) return;
   if (busy) { rush = true; return; }

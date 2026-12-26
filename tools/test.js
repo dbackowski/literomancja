@@ -64,4 +64,21 @@ assert.deepStrictEqual(L.streaks(['20261231', '20270101', '20261230'], '20270101
 assert.deepStrictEqual(L.streaks(['20260227', '20260228', '20260301'], '20260302'), { now: 3, best: 3 });
 assert.deepStrictEqual(L.streaks(['20260301', '20260302', '20260305'], '20260308'), { now: 0, best: 2 });
 assert.deepStrictEqual(L.streaks([], '20260308'), { now: 0, best: 0 });
+// Kopia postępu: powrót bez strat, łączenie bez cofania, odrzucanie śmieci i obcego HTML.
+{
+  const ids = ['byk', 'osiem'], empty = { ach: {}, best: {}, daily: {} };
+  const p = { ach: { byk: '20261201' }, best: { dmg: 900, word: 'żółw', wdmg: 80, wins: 2, pen: 3, daily: '20261220' }, daily: { 20261220: { win: true, ch: 3, cls: 'poezja', dmg: 900, word: 'żółw' } } };
+  const code = L.packProgress(p);
+  assert.deepStrictEqual(L.mergeProgress(empty, code.slice(0, 30) + '\n ' + code.slice(30), ids), p);
+  assert.deepStrictEqual(L.mergeProgress(p, code, ids), p);   // dwukrotne wczytanie niczego nie podwaja
+  const mine = { ach: { osiem: '20261101' }, best: { dmg: 1000, wins: 1, pen: 1 }, daily: { 20261220: { win: false, ch: 1, cls: 'alchemia', dmg: 5, word: '' } } };
+  const m = L.mergeProgress(mine, code, ids);
+  assert.deepStrictEqual(m.ach, { osiem: '20261101', byk: '20261201' });
+  assert.deepStrictEqual([m.best.dmg, m.best.wins, m.best.pen, m.best.word], [1000, 2, 3, 'żółw']);
+  assert.strictEqual(m.daily[20261220].ch, 1);   // zostaje pierwszy wynik z tego urządzenia
+  for (const bad of ['', 'abc', 'LM1.', 'LM1.%%%', code.slice(0, -20), L.packProgress(null)]) assert.strictEqual(L.mergeProgress(mine, bad, ids), null);
+  const x = '<img src=x onerror=alert(1)>';
+  const evil = L.packProgress({ ach: { byk: x, obce: '20261201' }, best: { dmg: x, word: x, wdmg: 99, wins: -1, pen: 99, daily: x }, daily: { [x]: { win: 1, ch: 1, cls: 'poezja' }, 20269999: { ch: 1, cls: 'poezja' }, 20261201: { win: x, ch: x, cls: 'poezja' }, 20261202: { win: x, ch: 2, cls: 'constructor' }, 20261203: { win: x, ch: 2, cls: 'poezja', dmg: x, word: x } } });
+  assert.deepStrictEqual(L.mergeProgress(empty, evil, ids), { ach: {}, best: {}, daily: { 20261203: { win: false, ch: 2, cls: 'poezja', dmg: 0, word: '' } } });
+}
 console.log('OK');
