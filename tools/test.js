@@ -59,6 +59,24 @@ assert.strictEqual(dmg(withTal('chrzaszcz', 'krztyabc'), 'krzty'), 32);         
 assert.strictEqual(dmg(withTal('abstrakcja', 'panieabc'), 'panie'), 36);                   // 6 × 2 × 3
 assert.strictEqual(dmg(withTal('epopeja', 'kotamiab'), 'kotami'), 41);                     // 9 × (2,5 + 2) = 40,5
 
+// Duety: premia tylko z obu talizmanów; żaden talizman nie jest w dwóch duetach.
+{
+  const all = L.DUETS.flatMap(d => d.t);
+  assert.strictEqual(new Set(all).size, all.length); assert.ok(all.every(id => L.TAL[id]));
+  const r = withTal('zwiezlosc', 'kotyabcd'); assert.strictEqual(dmg(r, 'kot'), 11);
+  r.talismans.push('zdrobnienie'); assert.strictEqual(dmg(r, 'kot'), 14); assert.deepStrictEqual(L.activeDuets(r).map(d => d.n), ['Fraszka']);
+  const g = withTal('alchemik', 'kotyabcd'); g.talismans.push('kalamarz'); g.bag[0].mod = 'gold'; assert.strictEqual(dmg(g, 'kot'), 20);   // (10+1+2) × 1,5 = 19,5
+}
+
+// Elity: Cudzysłów zeruje skrajne litery, Palimpsest się leczy, a elity nie powtarzają się, dopóki są nowe.
+assert.strictEqual(dmg(fight('cudzyslow', 'kotyabcd'), 'koty'), 5);   // (0+1+2+0) × 1,5 = 4,5
+{ const r = fight('palimpsest', 'kotykoty'); assert.strictEqual(cast(r, 'koty').regen, 11); assert.strictEqual(r.fight.enemy.hp, 500); }
+{
+  const r = L.newRun('elity', false), met = [];
+  for (let i = 0; i < L.ELITES.length; i++) { r.row = 2; r.map[3] = [{ c: 0, type: 'elite', next: [0] }]; r.map[2] = [{ c: 0, type: 'fight', next: [0] }]; r.col = 0; L.enterNode(r, 3, 0); met.push(r.fight.enemy.key); }
+  assert.strictEqual(new Set(met).size, L.ELITES.length);
+}
+
 // Serie wypraw dnia: przełom miesiąca i roku, przerwa, jeszcze nierozegrane dzisiaj.
 assert.deepStrictEqual(L.streaks(['20261231', '20270101', '20261230'], '20270101'), { now: 3, best: 3 });
 assert.deepStrictEqual(L.streaks(['20260227', '20260228', '20260301'], '20260302'), { now: 3, best: 3 });

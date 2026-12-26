@@ -127,6 +127,29 @@
     plaster: { n: 'Plaster', p: 22, d: 'Po każdej walce leczysz 6 PŻ.' },
   };
   const TAL_MAX = 6;
+  // Duety: gdy masz oba talizmany z pary (t), działa dodatkowa premia. Każdy talizman należy najwyżej do jednego duetu.
+  const diacs = w => [...w].filter(ch => DIAC.has(ch)).length;
+  const DUETS = [
+    { t: ['szelest', 'chrzaszcz'], n: 'Szczebrzeszyn', d: 'Słowa z dwuznakiem: ×1,5.',
+      score(c) { if (digraphs(c.w)) { c.x *= 1.5; c.notes.push('Szczebrzeszyn ×1,5'); } } },
+    { t: ['bezokolicznik', 'abstrakcja'], n: 'Odsłownik', d: 'Słowa zakończone na -ć, -nie lub -cie: +8 do sumy.',
+      score(c) { if (endsAny(c.w, ['ć', 'nie', 'cie'])) { c.base += 8; c.notes.push('Odsłownik +8'); } } },
+    { t: ['ogonek', 'dopelniacz'], n: 'Fleksja', d: 'Słowa z co najmniej dwiema literami z ogonkiem lub kreską: ×2.',
+      score(c) { if (diacs(c.w) >= 2) { c.x *= 2; c.notes.push('Fleksja ×2'); } } },
+    { t: ['zwiezlosc', 'zdrobnienie'], n: 'Fraszka', d: 'Słowa 2–4-literowe: +3 do sumy.',
+      score(c) { if (c.L <= 4) { c.base += 3; c.notes.push('Fraszka +3'); } } },
+    { t: ['epopeja', 'samogloski'], n: 'Heksametr', d: 'Słowa z co najmniej 3 samogłoskami: +1 do mnożnika.',
+      score(c) { if ([...c.w].filter(ch => VOW.has(ch)).length >= 3) { c.mult += 1; c.notes.push('Heksametr +1 mn.'); } } },
+    { t: ['rymopis', 'lustro'], n: 'Refren', d: 'Rym z poprzednim słowem leczy 5 PŻ i daje 5 pancerza.',
+      score(c, run, f) { if (f && f.last && f.last.slice(-1) === c.w.slice(-1)) { c.heal += 5; c.armor += 5; c.notes.push('Refren +5 PŻ'); } } },
+    { t: ['alchemik', 'kalamarz'], n: 'Złoty atrament', d: 'Każda złota płytka w słowie: +0,5 do mnożnika.',
+      score(c) { if (c.gold) { c.mult += c.gold / 2; c.notes.push(`Złoty atrament +${fmt(c.gold / 2)} mn.`); } } },
+    { t: ['inicjal', 'prolog'], n: 'Incipit', d: 'Pierwsze słowo w każdej walce daje 10 pancerza.',
+      score(c, run, f) { if (f && f.words === 0) { c.armor += 10; c.notes.push('Incipit +10 pancerza'); } } },
+  ];
+  const duetOf = id => DUETS.find(d => d.t.includes(id));
+  const partnerOf = id => { const d = duetOf(id); return d ? d.t.find(x => x !== id) : null; };
+  const activeDuets = run => DUETS.filter(d => d.t.every(id => run.talismans.includes(id)));
 
   const SCROLLS = {
     moc: { n: 'Zwój mocy', d: 'Następne słowo zadaje ×2 obrażeń.' },
@@ -170,24 +193,27 @@
     purysta: { n: 'Purysta językowy', hp: 68, pat: [['atk', 7], ['end', 2], ['atk', 7], ['atk', 10]], pass: 'Słowa bez polskich znaków (ą ć ę ł ń ó ś ź ż) zadają o 30% mniej.', pure: 1 },
     redaktor: { n: 'Redaktor naczelny', hp: 120, boss: 1, pat: [['atk', 8], ['cut', 2], ['atk', 9], ['def', 12], ['atk', 13]], pass: '„Za krótko!” Każde słowo krótsze niż 5 liter leczy go o 6 PŻ.', short: [5, 6] },
     plagiator: { n: 'Plagiator', hp: 135, boss: 1, pat: [['atk', 9], ['atk', 11], ['def', 12], ['atk', 14]], pass: '„To już moje!” Litery z twojego poprzedniego słowa są warte 0 pkt.', copycat: 1 },
-    tautolog: { n: 'Tautolog', hp: 105, pat: [['atk', 9], ['end', 2], ['atk', 11], ['def', 16]], pass: 'Nie przyjmuje słów, które padły już w tej wyprawie.', runBan: 1 },
-    zecer: { n: 'Zecer', hp: 110, pat: [['atk', 10], ['atk', 12], ['cut', 2]], pass: 'Rozsypał czcionki: masz o jedną płytkę mniej w ręce.', hand: -1 },
-    grafoman: { n: 'Grafoman', hp: 110, pat: [['atk', 6]], pass: 'Rozpisuje się: każdy jego atak jest o 2 silniejszy od poprzedniego.', rage: 2 },
+    tautolog: { n: 'Tautolog', hp: 113, pat: [['atk', 9], ['end', 2], ['atk', 11], ['def', 16]], pass: 'Nie przyjmuje słów, które padły już w tej wyprawie.', runBan: 1 },
+    zecer: { n: 'Zecer', hp: 118, pat: [['atk', 10], ['atk', 12], ['cut', 2]], pass: 'Rozsypał czcionki: masz o jedną płytkę mniej w ręce.', hand: -1 },
+    grafoman: { n: 'Grafoman', hp: 118, pat: [['atk', 6]], pass: 'Rozpisuje się: każdy jego atak jest o 2 silniejszy od poprzedniego.', rage: 2 },
     przecinek: { n: 'Przecinek', hp: 32, pat: [['atk', 2, 2], ['atk', 2, 2], ['def', 5]], pass: 'Wtrąca się: każdy jego atak trafia dwa razy.' },
     anglicyzm: { n: 'Anglicyzm', hp: 64, pat: [['atk', 8], ['atk', 8], ['def', 10]], pass: '„Sorry, nie rozumiem.” Słowa z polskimi znakami (ą ć ę ł ń ó ś ź ż) zadają o 30% mniej.', anti: 1 },
-    pleonazm: { n: 'Pleonazm', hp: 108, pat: [['atk', 6, 2], ['def', 14], ['atk', 7, 2]], pass: 'Powtarza się dwa razy: każdy atak trafia podwójnie.' },
+    pleonazm: { n: 'Pleonazm', hp: 116, pat: [['atk', 6, 2], ['def', 14], ['atk', 7, 2]], pass: 'Powtarza się dwa razy: każdy atak trafia podwójnie.' },
     kaligraf: { n: 'Kaligraf', hp: 58, elite: 1, pat: [['atk', 5], ['def', 8], ['atk', 8]], pass: 'Ceni tylko długie, piękne słowa. Słowa krótsze niż 5 liter zadają połowę obrażeń.', halfBelow: 5 },
     zapozyczenie: { n: 'Zapożyczenie', hp: 54, elite: 1, pat: [['atk', 5], ['atk', 6], ['def', 7]], pass: 'Co turę pożycza jedną płytkę z twojej ręki i oddaje dopiero po walce.', steal: 1 },
     korektor: { n: 'Korektor w płynie', hp: 56, elite: 1, pat: [['atk', 6], ['atk', 6], ['def', 8], ['atk', 7]], pass: 'Co turę zamalowuje jedną płytkę w ręce: do końca walki jest warta 0 pkt.', zero: 1 },
-    kartka: { n: 'Biała kartka', hp: 180, boss: 1, pat: [['atk', 10], ['atk', 11], ['def', 18], ['atk', 17]], pass: 'Co dwie tury odbiera ci jedną płytkę z ręki (najmniej 5).', shrink: 1 },
-    krytyk: { n: 'Krytyk literacki', hp: 240, boss: 1, pat: [['atk', 13], ['cut', 2], ['atk', 15], ['def', 20], ['atk', 21]], pass: '„To już było.” Kolejne słowo na tę samą literę zadaje połowę obrażeń.', bored: 1 },
+    cudzyslow: { n: 'Cudzysłów', hp: 46, elite: 1, pat: [['atk', 5], ['atk', 7], ['def', 8]], pass: '„Tak zwane” słowa. Pierwsza i ostatnia litera słowa są warte 0 pkt.', quote: 1 },
+    palimpsest: { n: 'Palimpsest', hp: 49, elite: 1, pat: [['atk', 5], ['atk', 6], ['def', 6], ['atk', 8]], pass: 'Zapisuje się od nowa: po każdej turze odzyskuje 8% maks. PŻ.', regen: 0.08 },
+    wielokropek: { n: 'Wielokropek', hp: 58, elite: 1, pat: [['atk', 3], ['def', 8], ['atk', 17]], pass: 'Zawiesza głos… a potem uderza z całej siły. Co trzeci ruch to potężny cios.' },
+    kartka: { n: 'Biała kartka', hp: 192, boss: 1, pat: [['atk', 10], ['atk', 11], ['def', 18], ['atk', 17]], pass: 'Co dwie tury odbiera ci jedną płytkę z ręki (najmniej 5).', shrink: 1 },
+    krytyk: { n: 'Krytyk literacki', hp: 264, boss: 1, pat: [['atk', 14], ['cut', 2], ['atk', 17], ['def', 20], ['atk', 23]], pass: '„To już było.” Kolejne słowo na tę samą literę zadaje połowę obrażeń.', bored: 1 },
   };
   const CHAPTERS = [
     { n: 'Rozdział I · Brudnopis', pool: ['literowka', 'kleks', 'chochlik', 'przecinek'], bosses: ['byk', 'dyktando'] },
     { n: 'Rozdział II · Korekta', pool: ['cenzor', 'echo', 'purysta', 'anglicyzm'], bosses: ['redaktor', 'plagiator'] },
     { n: 'Rozdział III · Rękopis', pool: ['tautolog', 'zecer', 'grafoman', 'pleonazm'], bosses: ['kartka', 'krytyk'] },
   ];
-  const ELITES = ['kaligraf', 'zapozyczenie', 'korektor'];
+  const ELITES = ['kaligraf', 'zapozyczenie', 'korektor', 'cudzyslow', 'palimpsest', 'wielokropek'];
   const ELITE_HP = [1, 1.8, 2.6], ELITE_ATK = [1, 1.4, 1.7];
   const NODES = ['fight', 'elite', 'event', 'shop', 'rest', 'boss'];
   const NODE_NAMES = { fight: 'Walka', elite: 'Elita', event: 'Wydarzenie', shop: 'Kram', rest: 'Czytelnia', boss: 'Boss' };
@@ -266,10 +292,11 @@
 
   function startFight(run) {
     const ch = CHAPTERS[run.chapter], nt = nodeType(run), boss = nt === 'boss', elite = nt === 'elite';
-    const pool = elite ? ELITES : ch.pool;
+    const met = run.elitesMet || [], fresh = ELITES.filter(k => !met.includes(k));   // elity nie powtarzają się, dopóki są nowe
+    const pool = elite ? (fresh.length ? fresh : ELITES) : ch.pool;
     let key = boss ? bossOf(run) : pick(run, pool);
     if (!boss && run.lastEnemy === key) key = pick(run, pool);
-    run.lastEnemy = key;
+    run.lastEnemy = key; if (elite) run.elitesMet = [...met, key];
     const E = ENEMIES[key];
     const P = penOf(run), hpS = P.hp * (elite ? ELITE_HP[run.chapter] : 1), atkS = P.atk * (elite ? ELITE_ATK[run.chapter] : 1), hp = Math.round(E.hp * hpS);
     const f = { enemy: { key, hp, hpMax: hp, armor: 0, step: 0, rage: 0, atkS, elite: !!elite }, stolen: [], zero: [], hpStart: run.hp, power: 0, silenced: false, draw: shuffle(run, run.bag.map(t => t.id)), hand: [], discard: [],
@@ -313,13 +340,13 @@
   function evaluate(run, sel) {
     const f = run.fight, E = ENEMIES[f.enemy.key];
     const w = selWord(run, sel), L = w.length;
-    const c = { w, L, base: 0, mult: LEN_MULT[Math.min(L, MAXLEN)] || 0, x: 1, heal: 0, armor: 0, notes: [], steps: [], ok: false, why: '' };
+    const c = { w, L, base: 0, mult: LEN_MULT[Math.min(L, MAXLEN)] || 0, x: 1, gold: sel.filter(s => tileById(run, s.id).mod === 'gold').length, heal: 0, armor: 0, notes: [], steps: [], ok: false, why: '' };
     // steps: przebieg liczenia do animacji (litery, mnożnik długości, talizmany, wróg)
     const c0 = c.mult; let fire = 0;
     sel.forEach((s, i) => {
       const t = tileById(run, s.id); let v = t.ch === '?' ? 0 : VAL[s.ch] || 0;
       if (t.mod === 'gold') v *= has(run, 'alchemik') ? 5 : 3;
-      if (worthless(run, s.id, s.ch)) v = 0;
+      if (worthless(run, s.id, s.ch) || (E.quote && (i === 0 || i === sel.length - 1))) v = 0;
       c.base += v;
       if (t.mod === 'fire') { c.mult += 1; fire++; }
       if (t.mod === 'heal') c.heal += 3;
@@ -329,6 +356,7 @@
     c.steps.push({ t: 'len', L, mult: c.mult, fire });
     const snap = (src, n0) => { if (c.notes.length > n0) c.steps.push({ t: 'mod', src, text: c.notes[c.notes.length - 1], base: c.base, mult: c.mult, x: c.x }); };
     for (const id of run.talismans) { const n0 = c.notes.length; TAL[id].score && TAL[id].score(c, run, f); snap(id, n0); }
+    for (const d of activeDuets(run)) { const n0 = c.notes.length; d.score(c, run, f); snap(d.t[0], n0); }
     let n0 = c.notes.length;
     const cu = f && f.curse;
     if (cu && cu.t === 'cut') { const less = c0 - (LEN_MULT[Math.max(2, Math.min(L, MAXLEN) - cu.v)] || 0); if (less > 0) { c.mult -= less; c.notes.push(`Skrót −${fmt(less)} mn.`); snap('enemy', n0); } }
@@ -408,6 +436,7 @@
     else if (it.t === 'end') { f.curse = { t: 'end', ch: pick(run, [...'aeiyo']), left: it.v }; f.log.push(`${E.n}: zakazana końcówka -${f.curse.ch}.`); }
     f.armor = 0; en.step++; f.turn++;
     if (E.shrink && f.turn % 2 === 0 && handSize(run, f) > 5) { f.shrunk++; ev.shrink = true; f.log.push('Biała kartka zabrała ci jedną płytkę z ręki.'); }
+    if (E.regen && en.hp < en.hpMax) { const h0 = en.hp; en.hp = Math.min(en.hpMax, en.hp + Math.round(en.hpMax * E.regen)); ev.regen = en.hp - h0; f.log.push(`${E.n} odzyskuje ${ev.regen} PŻ.`); }
     if (run.hp <= 0) { ev.lose = true; lose(run); return; }
     drawUp(run); turnStart(run);
   }
@@ -481,9 +510,15 @@
   function lose(run) { endFightCommon(run); run.result = { win: false, enemy: ENEMIES[run.fight.enemy.key].n }; run.screen = 'end'; }
 
   function freeTalismans(run) { return Object.keys(TAL).filter(k => !has(run, k)); }
+  // Kolejność talizmanów w ofercie: losowa, ale czasem pierwszy jest brakujący do duetu.
+  function talOrder(run) {
+    const tals = shuffle(run, freeTalismans(run)), want = tals.filter(id => has(run, partnerOf(id)));
+    if (want.length && rnd(run) < 0.35) { const id = pick(run, want); tals.splice(tals.indexOf(id), 1); tals.unshift(id); }
+    return tals;
+  }
   function makeOffer(run, boss) {
     const opts = [];
-    const tals = shuffle(run, freeTalismans(run));
+    const tals = talOrder(run);
     opts.push({ t: 'tal', id: tals[0] });
     if (boss && tals[1]) opts.push({ t: 'tal', id: tals[1] });
     const extra = shuffle(run, [
@@ -501,7 +536,7 @@
     return shuffle(run, opts);
   }
   function makeShop(run) {
-    const tals = shuffle(run, freeTalismans(run)).slice(0, 3);
+    const tals = talOrder(run).slice(0, 3);
     const items = tals.map(id => ({ t: 'tal', id, price: TAL[id].p }));
     items.push({ t: 'mod', mod: pick(run, ['gold', 'fire']), price: 18 });
     items.push({ t: 'mod', mod: pick(run, ['heal', 'stone', 'gold']), price: 14 });
@@ -705,6 +740,6 @@
     return { ach, best, daily };
   }
 
-  G.LM = { reroll, rerollPrice, PENS, GUARD, guardOf, SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
+  G.LM = { DUETS, duetOf, partnerOf, activeDuets, reroll, rerollPrice, PENS, GUARD, guardOf, SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
     advance, apply, describe, dailyClass, bossOf, worthless, dayKey, streaks, packProgress, mergeProgress, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
 })(typeof window !== 'undefined' ? window : globalThis);

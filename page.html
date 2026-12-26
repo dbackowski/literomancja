@@ -180,6 +180,8 @@ h1, h2, h3 { font-family: var(--f-disp); font-weight: 800; margin: 0; text-wrap:
 .tile.out { transition: transform .22s ease-in, opacity .22s; transform: translateY(40px) scale(.6); opacity: 0; }
 .slots.nope { animation: nope .35s; }
 @keyframes nope { 20% { transform: translateX(-8px) } 40% { transform: translateX(8px) } 60% { transform: translateX(-5px) } 80% { transform: translateX(4px) } }
+.tal.duet { border-color: var(--gold); }
+.tal.duet::before { content: '◆ '; color: var(--gold); font-size: 10px; }
 .tal.pulse { animation: tpulse .6s ease-out; }
 @keyframes tpulse { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(224,176,79,.8) } 30% { transform: scale(1.18); border-color: var(--gold); color: var(--gold) } 100% { transform: scale(1); box-shadow: 0 0 0 14px rgba(224,176,79,0) } }
 .calc .num { display: inline-block; min-width: 1ch; }
@@ -424,7 +426,7 @@ function topBar() {
     if (c < 2) path += '<span style="width:6px"></span>';
   }
   const f = run.fight;
-  const tals = run.talismans.map(id => `<button class="tal" data-tal="${id}" aria-pressed="${ui.tal === id}">${esc(L.TAL[id].n)}</button>`).join('');
+  const tals = run.talismans.map(id => `<button class="tal${duetOn(id) ? ' duet' : ''}" data-tal="${id}" aria-pressed="${ui.tal === id}">${esc(L.TAL[id].n)}</button>`).join('');
   const top = `<div class="top">
     <div class="where">${esc(ch.n)}${run.daily ? ' <span class="muted small">· wyprawa dnia</span>' : ''}${run.pen ? ` <span class="muted small">· ${L.PENS[run.pen].n}</span>` : ''}</div>
     <div class="top-btns"><button class="icon-btn" id="snd" aria-label="${settings.sound ? 'Wyłącz dźwięk' : 'Włącz dźwięk'}" title="Dźwięk">${SPEAKER(settings.sound)}</button><button class="menu-btn" id="menu">Menu</button></div>
@@ -438,7 +440,7 @@ function topBar() {
   const scrs = (run.scrolls || []).map((id, i) => `<button class="tal scr" data-scr="${i}" aria-pressed="${ui.scr === i}">${esc(L.SCROLLS[id].n)}</button>`).join('');
   const inFight = run.screen === 'fight' && f && !f.done;
   let info = '';
-  if (ui.tal && L.TAL[ui.tal]) info = `<b>${esc(L.TAL[ui.tal].n)}:</b> ${esc(L.TAL[ui.tal].d)}`;
+  if (ui.tal && L.TAL[ui.tal]) info = `<b>${esc(L.TAL[ui.tal].n)}:</b> ${esc(L.TAL[ui.tal].d)}${duetText(ui.tal)}`;
   else if (ui.scr != null && run.scrolls[ui.scr]) { const sc = L.SCROLLS[run.scrolls[ui.scr]]; info = `<b>${esc(sc.n)}:</b> ${esc(sc.d)}${inFight ? `<button class="use-btn" id="usescr">Użyj</button>` : ' <span class="muted">(do użycia w walce)</span>'}`; }
   return `${top}
   ${run.talismans.length || scrs ? `<div class="tals">${tals}${scrs}</div>` : ''}
@@ -461,7 +463,7 @@ function renderFight() {
     const st = fresh.has(id) ? `style="animation-delay:${(ui.enter ? 350 : 0) + 70 * k++}ms"` : '';
     return tileHTML(t, ch, cls, `data-hand="${id}" ${st} ${id === f.blot ? 'aria-disabled="true"' : ''}`);
   }).join('');
-  const slots = sel.map((s, i) => tileHTML(L.tileById(run, s.id), s.ch, L.worthless(run, s.id, s.ch) ? ' zeroed' : '', `data-slot="${i}"`)).join('');
+  const slots = sel.map((s, i) => tileHTML(L.tileById(run, s.id), s.ch, L.worthless(run, s.id, s.ch) || (E.quote && (i === 0 || i === sel.length - 1)) ? ' zeroed' : '', `data-slot="${i}"`)).join('');
   let calc = '', notes = '', ok = false, guard = 0;
   if (sel.length) {
     const c = L.evaluate(run, sel); ok = c.ok; guard = c.ok ? L.guardOf(c) + c.armor : 0;
@@ -628,6 +630,7 @@ async function enemySequence(ev) {
     const ea = $('#earm'); if (ea) { ea.hidden = false; ea.querySelector('span').textContent = it.v; }
     await wait(650);
   }
+  if (ev.regen) { const p = FX.center(por); FX.sfx('scribble'); FX.pop(p.x, p.y, '+' + ev.regen, 'heal', K()); setBar('ehp', f.enemy.hp, f.enemy.hpMax); const t = $('#ehpt'); if (t) t.textContent = `${f.enemy.hp}/${f.enemy.hpMax}`; await wait(450); }
   if (ev.shrink) { FX.sfx('scribble'); await FX.banner('Biała kartka zabiera płytkę', 'sm', K()); }
 }
 
@@ -735,13 +738,20 @@ function pickEventTile() {
   pickTiles(res.pick, ids => { if (L.apply(run, res.pick, ids)) delete res.pick; save(); render(); });
 }
 
+// duety talizmanów
+const duetOn = id => L.activeDuets(run).some(d => d.t.includes(id));
+function duetText(id) {
+  const d = L.duetOf(id); if (!d) return '';
+  const p = L.partnerOf(id), have = run.talismans.includes(p);
+  return ` <span${have ? ' style="color:var(--gold)"' : ''}>◆ Duet „${esc(d.n)}” (${have ? 'masz już:' : 'z talizmanem'} ${esc(L.TAL[p].n)}): ${esc(d.d)}</span>`;
+}
 function optCard(o, i, price) {
   const d = L.describe(o);
   const full = o.t === 'tal' && run.talismans.length >= L.TAL_MAX;
   const poor = price != null && run.ink < price;
   return `<button class="card" data-opt="${i}" ${poor || o.sold ? 'disabled' : ''}>
     <span class="k"><span>${esc(d.kind)}</span>${price != null ? `<span class="price">● ${price}</span>` : ''}</span>
-    <h3>${esc(d.title)}</h3><p>${esc(d.text)}${full ? ` (masz już ${L.TAL_MAX} talizmanów – zastąpi wybrany)` : ''}${o.sold ? ' · kupione' : ''}</p></button>`;
+    <h3>${esc(d.title)}</h3><p>${esc(d.text)}${o.t === 'tal' ? duetText(o.id) : ''}${full ? ` (masz już ${L.TAL_MAX} talizmanów – zastąpi wybrany)` : ''}${o.sold ? ' · kupione' : ''}</p></button>`;
 }
 function renderReward() {
   const r = run.fight.reward, E = L.ENEMIES[run.fight.enemy.key];
@@ -845,6 +855,7 @@ function rulesHTML() {
     <li>Zamiast atakować możesz się osłonić: słowo nie zadaje obrażeń, tylko daje pancerz (ok. ⅓ jego siły). Przydaje się przed silnym ciosem.</li>
     <li>W walce każde słowo działa raz. Kilka razy na walkę możesz wymienić litery.</li>
     <li>Po wygranej wybierasz nagrodę: talizman, ulepszenie płytki, nową literę albo leczenie. W kramie kupujesz za atrament.</li>
+    <li>Niektóre talizmany tworzą duety (◆): gdy masz oba z pary, dostajesz dodatkową premię.</li>
     <li>Każdy rozdział to mapa. Sam wybierasz drogę: walki, elity (trudniejsze, lepsze nagrody), wydarzenia, kram. Przed bossem jest czytelnia, w której odpoczniesz albo ulepszysz płytkę.</li>
     <li>Zwoje to jednorazowe czary (najwyżej 3). Dotknij zwoju na górze ekranu i wybierz „Użyj”. Nie zużywają tury.</li>
     <li>Trzy rozdziały, a na końcu każdego jeden z dwóch bossów; mapa pokazuje, który. Przegrana kończy wyprawę. Osiągnięcia odblokowują nowe ścieżki, a ukończone wyprawy – wyższe poziomy trudności (Pióro I–V).</li></ol>
@@ -947,6 +958,7 @@ const ACH = {
   lustro: { n: 'Kajak', d: 'Rzuć zaklęcie, które jest palindromem (co najmniej 4 litery).' },
   jednym: { n: 'Jednym słowem', d: 'Pokonaj wroga pierwszym słowem walki.' },
   bezszwanku: { n: 'Bez szwanku', d: 'Pokonaj bossa, nie tracąc ani jednego PŻ w tej walce.' },
+  duet: { n: 'Na dwa głosy', d: 'Miej jednocześnie oba talizmany z duetu.' },
   elity: { n: 'Elitarny gust', d: 'Pokonaj 3 elity w jednej wyprawie.' },
   kolekcja: { n: 'Szkatułka pełna', d: 'Miej jednocześnie 6 talizmanów.' },
   ortograf: { n: 'Mistrz ortografii', d: 'Wygraj konkurs ortograficzny.' },
@@ -987,6 +999,7 @@ function afterWin() {
 function checkRunAch() {
   if (!run) return;
   if (run.talismans.length >= 6) unlockAch('kolekcja');
+  if (L.activeDuets(run).length) unlockAch('duet');
   if (run.stats.dmg >= 2000) unlockAch('tysiace');
   if (run.screen === 'end' && run.daily) unlockAch('dzienna');
 }

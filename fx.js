@@ -124,6 +124,21 @@
       ${eyes(48, 66, 72, 66, 7)}<path d="M50 84 q10 -4 20 0" stroke="#2a1a10" stroke-width="3" fill="none" stroke-linecap="round"/>
       <path d="M92 78 C102 74 108 66 110 58" stroke="#8a6a50" stroke-width="7" stroke-linecap="round" fill="none"/>
       <g transform="rotate(-14 108 46)"><rect x="98" y="34" width="20" height="22" rx="3" fill="${C.paper}"/><text x="108" y="51" text-anchor="middle" font-family="Alegreya Sans, sans-serif" font-weight="800" font-size="15" fill="${C.ink}">Ż</text></g></g>`,
+    cudzyslow: `<g class="i-sway">
+      <ellipse cx="60" cy="66" rx="33" ry="36" fill="#d8b8c4"/>
+      ${eyes(48, 60, 72, 60, 7)}<path d="M40 48 l14 5 M82 46 l-14 3" stroke="${C.ink}" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M48 82 q14 -8 24 2" stroke="${C.ink}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <g font-family="Alegreya, serif" font-weight="800" font-size="64" fill="${C.gold}" text-anchor="middle"><text x="18" y="108">„</text><text x="102" y="52">”</text></g></g>`,
+    palimpsest: `<g class="i-breathe">
+      <path d="M26 20 q8 -6 16 0 t18 0 t18 0 t16 0 V100 q-8 6 -16 0 t-18 0 t-18 0 t-16 0Z" fill="#c9b48a" stroke="#7d6742" stroke-width="2"/>
+      <g stroke="#8a7550" stroke-width="2" stroke-linecap="round" opacity=".5"><path d="M34 34 h50 M34 84 h44 M34 92 h50"/></g>
+      <text x="60" y="80" text-anchor="middle" font-family="Alegreya, serif" font-style="italic" font-weight="800" font-size="26" fill="#a08a5e" opacity=".6">dawniej</text>
+      ${eyes(48, 52, 72, 52, 7)}<path d="M50 68 q10 5 20 0" stroke="${C.ink}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path class="quill" d="M100 8 C114 20 110 44 94 58 L90 62 C92 44 94 26 100 8Z" fill="${C.verd}" stroke="#2c5d50" stroke-width="1.5"/></g>`,
+    wielokropek: `<g>
+      <g class="i-bobA"><circle cx="24" cy="70" r="16" fill="${C.night}" stroke="${C.violet}" stroke-width="2"/></g>
+      <g class="i-breathe"><circle cx="60" cy="62" r="24" fill="${C.night}" stroke="${C.violet}" stroke-width="2"/>${eyes(51, 58, 69, 58, 6)}<path d="M54 74 h12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g>
+      <g class="i-bobB"><circle cx="96" cy="70" r="16" fill="${C.night}" stroke="${C.wax}" stroke-width="2.5"/></g></g>`,
     korektor: `<g class="i-tap">
       <rect x="50" y="6" width="20" height="22" rx="3" fill="${C.wax}"/><rect x="36" y="26" width="48" height="84" rx="10" fill="#fbfaf6" stroke="#cfcab9" stroke-width="2"/>
       <rect x="36" y="70" width="48" height="22" fill="${C.wax}"/><text x="60" y="85" text-anchor="middle" font-family="Alegreya Sans, sans-serif" font-weight="800" font-size="9" fill="#fff" letter-spacing=".5">KOREKTOR</text>
@@ -208,7 +223,7 @@
   }
 
   // ---------- ataki wrogów ----------
-  const STYLE = { korektor: 'wipe', pleonazm: 'rings', kaligraf: 'redslash', kleks: 'splash', byk: 'charge', echo: 'rings', tautolog: 'rings', grafoman: 'pages', zecer: 'pages', cenzor: 'stamp', kartka: 'wipe', redaktor: 'redslash', dyktando: 'pages', plagiator: 'stamp', krytyk: 'redslash' };
+  const STYLE = { korektor: 'wipe', pleonazm: 'rings', kaligraf: 'redslash', kleks: 'splash', byk: 'charge', echo: 'rings', tautolog: 'rings', grafoman: 'pages', zecer: 'pages', cenzor: 'stamp', kartka: 'wipe', redaktor: 'redslash', wielokropek: 'charge', palimpsest: 'pages', dyktando: 'pages', plagiator: 'stamp', krytyk: 'redslash' };
   async function attack(key, portraitEl, k = 1) {
     const st = STYLE[key] || 'slash', p = center(portraitEl), W = innerWidth, H = innerHeight;
     const lunge = st === 'charge' ? 46 : 22;
