@@ -49,6 +49,16 @@ assert.strictEqual(dmg(fight('byk', 'kotyabcd'), 'kot'), 0);
 { const r = fight('literowka', 'kotyabcd'), ev = cast(r, 'koty', true); assert.strictEqual(ev.hit, 0); assert.strictEqual(ev.guardArmor, 4); }
 { const r = fight('literowka', 'kotykoty'); cast(r, 'kot'); assert.strictEqual(cast(r, 'kot'), null); }   // powtórka w tej samej walce
 
+// Talizmany: limity premii i warunki słów.
+const withTal = (id, hand, set = {}) => { const r = fight('literowka', hand); r.talismans = [id]; r.collect = set.collect || 0; r.fight.words = set.words || 0; return r; };
+assert.strictEqual(dmg(withTal('kolekcjoner', 'kotyabcd', { collect: 3 }), 'kot'), 8);
+assert.strictEqual(dmg(withTal('kolekcjoner', 'kotyabcd', { collect: 40 }), 'kot'), 10);   // najwyżej +5
+assert.strictEqual(dmg(withTal('rozped', 'kotyabcd', { words: 2 }), 'kot'), 10);
+assert.strictEqual(dmg(withTal('rozped', 'kotyabcd', { words: 40 }), 'kot'), 13);          // 5 × (1 + 1,5) = 12,5
+assert.strictEqual(dmg(withTal('chrzaszcz', 'krztyabc'), 'krzty'), 32);                    // 8 × 2 × 2
+assert.strictEqual(dmg(withTal('abstrakcja', 'panieabc'), 'panie'), 36);                   // 6 × 2 × 3
+assert.strictEqual(dmg(withTal('epopeja', 'kotamiab'), 'kotami'), 41);                     // 9 × (2,5 + 2) = 40,5
+
 // Serie wypraw dnia: przełom miesiąca i roku, przerwa, jeszcze nierozegrane dzisiaj.
 assert.deepStrictEqual(L.streaks(['20261231', '20270101', '20261230'], '20270101'), { now: 3, best: 3 });
 assert.deepStrictEqual(L.streaks(['20260227', '20260228', '20260301'], '20260302'), { now: 3, best: 3 });

@@ -4,8 +4,12 @@
 const zlib=require('zlib'),fs=require('fs');require(require('path').resolve(process.argv[2],'core.js'));const LM=globalThis.LM;
 globalThis.dict=new LM.Dict(zlib.gunzipSync(fs.readFileSync(process.argv[2]+'/slowa.bin')));
 const mode=process.argv[3]||'human', N=+process.argv[4]||40;
+// Boty casual i human przeszukują tylko słowa, które wolno im ułożyć (ok. 10 razy szybciej niż cały słownik).
+const maxLen=mode==='casual'?6:7, words=mode==='solver'?dict:Object.create(dict);
+if(mode!=='solver'){const keep=[],out=new Uint8Array(10);for(let k=0;k<dict.n;k++)if(dict.pop[k]&&dict.decode(dict.codes[k],out)<=maxLen)keep.push(k);
+ Object.assign(words,{n:keep.length,codes:Float64Array.from(keep,k=>dict.codes[k]),pop:Uint8Array.from(keep,()=>1),masks:null});}
 function bestMove(run){const f=run.fight;const ids=f.hand.filter(i=>i!==f.blot&&LM.tileCh(run,i)!=='#');const all=[];
- dict.each(ids.map(i=>LM.tileCh(run,i)),(w,pop)=>{if(mode!=='solver'&&(!pop||w.length>(mode==='casual'?6:7)))return;const sel=LM.assign(run,ids,w);if(!sel)return;
+ words.each(ids.map(i=>LM.tileCh(run,i)),w=>{const sel=LM.assign(run,ids,w);if(!sel)return;
   const fix=sel.map(s=>({id:s.id,ch:s.ch}));const c=LM.evaluate(run,fix);if(c.ok)all.push({dmg:c.dmg,sel:fix,w});});all.sort((a,b)=>b.dmg-a.dmg);return mode==='casual'?all[Math.min(all.length-1,4)]:all[0];}
 let res={},turns=[],dmgs=[],deaths={};
 for(let k=0;k<N;k++){const run=LM.newRun("s"+k,false,process.argv[5],+process.argv[6]||0),los={rng:LM.hashStr("droga"+k)};let steps=0,ft=0;
