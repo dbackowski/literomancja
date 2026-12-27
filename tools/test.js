@@ -77,6 +77,34 @@ assert.strictEqual(dmg(fight('cudzyslow', 'kotyabcd'), 'koty'), 5);   // (0+1+2+
   assert.strictEqual(new Set(met).size, L.ELITES.length);
 }
 
+// Mapa: co najmniej dwa Kramy w rozdziale, nigdy jeden zaraz po drugim, i co najmniej jedna elita.
+let few = 0;
+for (let i = 0; i < 2000; i++) {
+  const m = L.newRun('mapa' + i, false).map, shops = m.flat().filter(n => n && n.type === 'shop');
+  if (shops.length < 2) few++;
+  m.forEach((row, r) => row.forEach(n => { if (n && n.type === 'shop') n.next.forEach(c => assert.notStrictEqual(m[r + 1][c].type, 'shop')); }));
+  assert.ok(m.flat().some(n => n && n.type === 'elite'));
+}
+assert.strictEqual(few, 0);
+
+// Kram: oprawa działa tylko z talizmanem, który zadziałał; siódma przegródka jest jedna.
+{
+  const r = withTal('epopeja', 'kotamiab'); r.talismans.push('plaster');
+  assert.strictEqual(L.apply(r, { t: 'bind' }, ['plaster']), false); assert.strictEqual(L.apply(r, { t: 'bind' }, []), false);
+  assert.ok(L.apply(r, { t: 'bind' }, ['epopeja'])); assert.strictEqual(L.apply(r, { t: 'bind' }, ['epopeja']), false);
+  assert.strictEqual(dmg(r, 'kotami'), 54);   // (9 + 3) × 4,5
+  assert.strictEqual(dmg(r, 'kot'), 5);
+  r.talismans = Object.keys(L.TAL).slice(0, 6); const next = { t: 'tal', id: Object.keys(L.TAL)[6] };
+  assert.strictEqual(L.apply(r, next, []), false); assert.ok(L.apply(r, { t: 'slot' }, [])); assert.strictEqual(L.apply(r, { t: 'slot' }, []), false);
+  assert.ok(L.apply(r, next, [])); assert.strictEqual(r.talismans.length, 7);
+}
+
+// Wyrocznia pomija wulgaryzmy, ale nie zwykłe słowa, które je przypominają.
+for (const w of ['kurwa', 'chujem', 'dupa', 'zasrany', 'jebać']) assert.ok(L.RUDE.test(w), w);
+for (const w of ['cechuje', 'zakochuje', 'ciotka', 'ciotce', 'duplikat', 'żydem', 'ruch', 'sprany', 'pedagog']) assert.ok(!L.RUDE.test(w), w);
+{ const words = ['dupa', 'kot'], old = globalThis.dict; globalThis.dict = { has: w => words.includes(w), each: (l, cb) => words.forEach(w => cb(w, 1)) };
+  assert.strictEqual(L.oracle(fight('literowka', 'dupakotb')).w, 'kot'); assert.strictEqual(L.oracle(fight('literowka', 'dupabcde')), null); globalThis.dict = old; }
+
 // Serie wypraw dnia: przełom miesiąca i roku, przerwa, jeszcze nierozegrane dzisiaj.
 assert.deepStrictEqual(L.streaks(['20261231', '20270101', '20261230'], '20270101'), { now: 3, best: 3 });
 assert.deepStrictEqual(L.streaks(['20260227', '20260228', '20260301'], '20260302'), { now: 3, best: 3 });

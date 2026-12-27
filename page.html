@@ -180,6 +180,9 @@ h1, h2, h3 { font-family: var(--f-disp); font-weight: 800; margin: 0; text-wrap:
 .tile.out { transition: transform .22s ease-in, opacity .22s; transform: translateY(40px) scale(.6); opacity: 0; }
 .slots.nope { animation: nope .35s; }
 @keyframes nope { 20% { transform: translateX(-8px) } 40% { transform: translateX(8px) } 60% { transform: translateX(-5px) } 80% { transform: translateX(4px) } }
+.tut { display: grid; gap: 8px; min-height: 92px; align-content: center; border: 1px solid var(--gold); border-radius: 12px; background: #2a2433; padding: 10px 12px; font-size: 14px; }
+.tut p { margin: 0; } .tut div { display: flex; gap: 14px; align-items: center; } .tut .btn { padding: 6px 16px; }
+.tut-at { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 10px; }
 .tal.duet { border-color: var(--gold); }
 .tal.duet::before { content: '◆ '; color: var(--gold); font-size: 10px; }
 .tal.pulse { animation: tpulse .6s ease-out; }
@@ -397,10 +400,12 @@ function announce() {
     if (run.screen === 'fight' && (fresh || news.length)) out.push(`Masz ${run.hp} z ${run.hpMax} PŻ. Wróg ma ${f.enemy.hp} z ${f.enemy.hpMax} PŻ. Zamiar: ${text('#intent')}.`);
     said.log = f.log.length;
   }
+  const tut = run && run.screen === 'fight' ? text('#tut p') : '';
+  if (tut && tut !== said.tut) out.push(tut);
   const word = run && run.screen === 'fight' && sel.length > 1 ? sel.map(s => s.id + s.ch).join() : '';
   if (word && word !== said.word) { const c = L.evaluate(run, sel); out.push(`${c.w}: ${c.ok ? c.dmg + ' obrażeń' : c.why}`); }
   if (run && run.screen === 'event' && run.event.result) out.push(text('.result'));
-  Object.assign(said, { fight: f || null, word, head });
+  Object.assign(said, { fight: f || null, word, head, tut });
   if (out.length) say(out.filter(Boolean).join(' '));
 }
 function draw() {
@@ -426,7 +431,7 @@ function topBar() {
     if (c < 2) path += '<span style="width:6px"></span>';
   }
   const f = run.fight;
-  const tals = run.talismans.map(id => `<button class="tal${duetOn(id) ? ' duet' : ''}" data-tal="${id}" aria-pressed="${ui.tal === id}">${esc(L.TAL[id].n)}</button>`).join('');
+  const tals = run.talismans.map(id => `<button class="tal${duetOn(id) ? ' duet' : ''}" data-tal="${id}" aria-pressed="${ui.tal === id}">${esc(L.TAL[id].n)}${(run.bound || []).includes(id) ? ' ✦' : ''}</button>`).join('');
   const top = `<div class="top">
     <div class="where">${esc(ch.n)}${run.daily ? ' <span class="muted small">· wyprawa dnia</span>' : ''}${run.pen ? ` <span class="muted small">· ${L.PENS[run.pen].n}</span>` : ''}</div>
     <div class="top-btns"><button class="icon-btn" id="snd" aria-label="${settings.sound ? 'Wyłącz dźwięk' : 'Włącz dźwięk'}" title="Dźwięk">${SPEAKER(settings.sound)}</button><button class="menu-btn" id="menu">Menu</button></div>
@@ -440,7 +445,7 @@ function topBar() {
   const scrs = (run.scrolls || []).map((id, i) => `<button class="tal scr" data-scr="${i}" aria-pressed="${ui.scr === i}">${esc(L.SCROLLS[id].n)}</button>`).join('');
   const inFight = run.screen === 'fight' && f && !f.done;
   let info = '';
-  if (ui.tal && L.TAL[ui.tal]) info = `<b>${esc(L.TAL[ui.tal].n)}:</b> ${esc(L.TAL[ui.tal].d)}${duetText(ui.tal)}`;
+  if (ui.tal && L.TAL[ui.tal]) info = `<b>${esc(L.TAL[ui.tal].n)}:</b> ${esc(L.TAL[ui.tal].d)}${(run.bound || []).includes(ui.tal) ? ` ✦ Oprawiony: gdy zadziała, jeszcze +${L.BIND} do sumy.` : ''}${duetText(ui.tal)}`;
   else if (ui.scr != null && run.scrolls[ui.scr]) { const sc = L.SCROLLS[run.scrolls[ui.scr]]; info = `<b>${esc(sc.n)}:</b> ${esc(sc.d)}${inFight ? `<button class="use-btn" id="usescr">Użyj</button>` : ' <span class="muted">(do użycia w walce)</span>'}`; }
   return `${top}
   ${run.talismans.length || scrs ? `<div class="tals">${tals}${scrs}</div>` : ''}
@@ -474,8 +479,8 @@ function renderFight() {
   const cu = f.curse;
   if (cu) pass += `<br><b>${cu.t === 'cut' ? `✂ Następne słowo liczy się jak o ${cu.v} litery krótsze.` : `✎ Słowa na „-${cu.ch}” zadają połowę obrażeń (jeszcze ${cu.left === 1 ? '1 słowo' : cu.left + ' słowa'}).`}</b>`;
   const intentTxt = it.t === 'cut' ? `✂ Skróci twoje następne słowo o ${it.v} litery` : it.t === 'end' ? `✎ Zakaże jednej końcówki na ${it.v} słowa` : it.t === 'skip' ? '… Oniemiały: pominie najbliższą turę' : it.t === 'atk' ? (it.n > 1 ? `⚔ Zaatakuje ${it.n}× za ${it.v}` : `⚔ Zaatakuje za ${it.v}`) : `⛨ Osłoni się (${it.v} pancerza)`;
-  const enter = ui.enter;
-  app.innerHTML = `${topBar()}
+  const enter = ui.enter, tut = tutStep(ok);
+  app.innerHTML = `${topBar()}${tutHTML(tut)}
   <section class="enemy${E.boss || en.elite ? ' boss' : ''}" id="enemy">
     <div class="portrait${enter ? ' enter' : ''}" id="portrait">${FX.portrait(en.key)}</div>
     <div class="e-info">
@@ -501,13 +506,27 @@ function renderFight() {
     <button class="btn" id="shuf">Tasuj<small>kolejność</small></button>
     <button class="btn" id="orac" ${run.ink >= 4 ? '' : 'disabled'}>Wyrocznia<small>● 4</small></button>
   </div>
-  ${ui.oracle ? `<div class="calc">Wyrocznia podpowiada: <b class="eq">${U(ui.oracle.w)}</b> (${ui.oracle.dmg}) <button class="link" id="useorac">ułóż</button></div>` : ''}
+  ${ui.oracle && ui.oracle.none ? '<div class="calc">Wyrocznia nie widzi tu żadnego słowa. Nic nie kosztowała.</div>' : ui.oracle ? `<div class="calc">Wyrocznia podpowiada: <b class="eq">${U(ui.oracle.w)}</b> (${ui.oracle.dmg}) <button class="link" id="useorac">ułóż</button></div>` : ''}
   <div class="bagline"><span>Worek: ${f.draw.length} · odrzucone: ${f.discard.length}</span><button class="link" id="bag">Zawartość worka</button></div>
   <div class="log">${f.log.slice(-3).map(l => `<div>${esc(l)}</div>`).join('')}</div>`;
+  if (tut) tut.at.forEach(s => { const e = $(s); if (e) e.classList.add('tut-at'); });
   ui.prevHand = null; ui.banStamp = false;
   if (enter) { ui.enter = false; if ((E.boss || en.elite) && animOn()) FX.banner(`${E.n}`, 'boss', K()); if (animOn()) FX.sfx('deal'); }
   if (f.fx && f.fx.length) playPassives(f, enter ? 900 : 250);
 }
+
+// ---------- samouczek (początek pierwszej wyprawy) ----------
+const TUT = 'literomancja.tut.v1';   // 1 = zakończony
+// Pierwsze dwa kroki wynikają ze stanu gry, dwa następne przewija „Dalej”.
+function tutStep(ok) {
+  const f = run.fight; if (run.chapter || run.row > 1 || store.get(TUT) || achGot().byk || (store.get(BEST) || {}).dmg) return null;
+  if (!run.stats.words) return ok
+    ? { at: ['#cast'], text: 'To słowo jest w słowniku. Rzuć zaklęcie, żeby zadać tyle obrażeń, ile widać pod nim.' }
+    : { at: ['#hand'], text: 'Ułóż słowo z liter w ręce: dotykaj płytek albo pisz na klawiaturze. Każda odmiana się liczy, a dłuższe słowa uderzają mocniej.' };
+  if (!ui.tut) return { at: ['#intent', '#guard'], next: 'Dalej', text: 'Wróg zawsze pokazuje, co zrobi. Przed silnym ciosem użyj „Osłoń się”: słowo da pancerz zamiast obrażeń.' };
+  return { at: ['#exch'], next: 'Gotowe', text: `Trudne litery? „Wymień” podmienia wybrane płytki albo całą rękę i nie oddaje tury wrogowi. W tej walce zostało: ${f.exch}.` };
+}
+const tutHTML = t => t ? `<div class="tut" id="tut"><p>${esc(t.text)}</p><div>${t.next ? `<button class="btn" id="tutnext">${t.next}</button>` : ''}<button class="link" id="tutskip">Pomiń samouczek</button></div></div>` : '';
 
 // efekty umiejętności wrogów na planszy (zaklejenie, podmiana litery)
 function playPassives(f, delay) {
@@ -747,11 +766,11 @@ function duetText(id) {
 }
 function optCard(o, i, price) {
   const d = L.describe(o);
-  const full = o.t === 'tal' && run.talismans.length >= L.TAL_MAX;
+  const full = o.t === 'tal' && run.talismans.length >= L.talMax(run);
   const poor = price != null && run.ink < price;
   return `<button class="card" data-opt="${i}" ${poor || o.sold ? 'disabled' : ''}>
     <span class="k"><span>${esc(d.kind)}</span>${price != null ? `<span class="price">● ${price}</span>` : ''}</span>
-    <h3>${esc(d.title)}</h3><p>${esc(d.text)}${o.t === 'tal' ? duetText(o.id) : ''}${full ? ` (masz już ${L.TAL_MAX} talizmanów – zastąpi wybrany)` : ''}${o.sold ? ' · kupione' : ''}</p></button>`;
+    <h3>${esc(d.title)}</h3><p>${esc(d.text)}${o.t === 'tal' ? duetText(o.id) : ''}${full ? ` (masz już ${L.talMax(run)} talizmanów – zastąpi wybrany)` : ''}${o.sold ? ' · kupione' : ''}</p></button>`;
 }
 function renderReward() {
   const r = run.fight.reward, E = L.ENEMIES[run.fight.enemy.key];
@@ -854,7 +873,7 @@ function rulesHTML() {
     <li>Po każdym zaklęciu wróg wykonuje pokazany zamiar. Pancerz chroni tylko przed najbliższym atakiem. Niektórzy wrogowie zamiast atakować utrudniają: skracają następne słowo (✂) albo zakazują końcówki (✎).</li>
     <li>Zamiast atakować możesz się osłonić: słowo nie zadaje obrażeń, tylko daje pancerz (ok. ⅓ jego siły). Przydaje się przed silnym ciosem.</li>
     <li>W walce każde słowo działa raz. Kilka razy na walkę możesz wymienić litery.</li>
-    <li>Po wygranej wybierasz nagrodę: talizman, ulepszenie płytki, nową literę albo leczenie. W kramie kupujesz za atrament.</li>
+    <li>Po wygranej wybierasz nagrodę: talizman, ulepszenie płytki, nową literę albo leczenie. W Kramie kupujesz za atrament, także oprawę talizmanu i miejsce na siódmy.</li>
     <li>Niektóre talizmany tworzą duety (◆): gdy masz oba z pary, dostajesz dodatkową premię.</li>
     <li>Każdy rozdział to mapa. Sam wybierasz drogę: walki, elity (trudniejsze, lepsze nagrody), wydarzenia, kram. Przed bossem jest czytelnia, w której odpoczniesz albo ulepszysz płytkę.</li>
     <li>Zwoje to jednorazowe czary (najwyżej 3). Dotknij zwoju na górze ekranu i wybierz „Użyj”. Nie zużywają tury.</li>
@@ -888,10 +907,18 @@ function showBag() {
 }
 // pełny komplet talizmanów: wybór talizmanu do oddania w zamian za nowy
 function pickTalisman(o, done) {
-  showOverlay(`<h3>Masz już ${L.TAL_MAX} talizmanów</h3><p class="muted">${esc(L.TAL[o.id].n)} zastąpi talizman, który wybierzesz.</p>
+  showOverlay(`<h3>Masz już ${L.talMax(run)} talizmanów</h3><p class="muted">${esc(L.TAL[o.id].n)} zastąpi talizman, który wybierzesz.</p>
     <div class="stack">${run.talismans.map(id => `<button class="btn" data-swap="${id}">Oddaj: ${esc(L.TAL[id].n)}<small>${esc(L.TAL[id].d)}</small></button>`).join('')}
     <button class="btn ghost" data-cancel>Anuluj</button></div>`, e => {
     const b = e.target.closest('[data-swap]'); if (b) { closeOverlay(); done(b.dataset.swap); }
+    if (e.target.closest('[data-cancel]')) closeOverlay();
+  });
+}
+function pickBind(done) {
+  showOverlay(`<h3>Który talizman oprawić?</h3><p class="muted">Gdy zadziała, doda jeszcze +${L.BIND} do sumy.</p>
+    <div class="stack">${L.canBind(run).map(id => `<button class="btn" data-bind="${id}">${esc(L.TAL[id].n)}<small>${esc(L.TAL[id].d)}</small></button>`).join('')}
+    <button class="btn ghost" data-cancel>Anuluj</button></div>`, e => {
+    const b = e.target.closest('[data-bind]'); if (b) { closeOverlay(); done(b.dataset.bind); }
     if (e.target.closest('[data-cancel]')) closeOverlay();
   });
 }
@@ -1175,7 +1202,8 @@ async function doExchange() {
   L.exchange(run, sel.map(s => s.id)); sel = []; ui.oracle = null; ui.prevHand = keep; save(); render();
 }
 function chooseOffer(o, after) {
-  if (o.t === 'tal' && run.talismans.length >= L.TAL_MAX) return pickTalisman(o, id => { if (L.apply(run, o, [id])) after(); });
+  if (o.t === 'tal' && run.talismans.length >= L.talMax(run)) return pickTalisman(o, id => { if (L.apply(run, o, [id])) after(); });
+  if (o.t === 'bind') return pickBind(id => { if (L.apply(run, o, [id])) after(); });
   if (o.t === 'mod' || o.t === 'remove') return pickTiles(o, ids => { if (L.apply(run, o, ids)) after(); });
   if (L.apply(run, o, [])) after();
 }
@@ -1206,12 +1234,14 @@ app.addEventListener('click', e => {
   if (run.screen === 'fight') {
     const h = t.closest('[data-hand]'); if (h) return addTile(+h.dataset.hand);
     const s = t.closest('[data-slot]'); if (s) { sel.splice(+s.dataset.slot, 1); return render(); }
+    if (t.closest('#tutnext')) { if (ui.tut) store.set(TUT, 1); else ui.tut = 1; return render(); }
+    if (t.closest('#tutskip')) { store.set(TUT, 1); return render(); }
     if (t.closest('#cast')) return cast();
     if (t.closest('#guard')) return cast(true);
     if (t.closest('#clear')) { sel.pop(); return render(); }
     if (t.closest('#exch')) return doExchange();
     if (t.closest('#shuf')) { L.shuffle({ rng: Date.now() | 0 }, run.fight.hand); ui.prevHand = []; FX.sfx('deal'); return render(); }
-    if (t.closest('#orac')) { const b = L.oracle(run); run.ink -= 4; ui.oracle = b || { w: '(brak słowa)', dmg: 0 }; save(); return render(); }
+    if (t.closest('#orac')) { const b = L.oracle(run); if (b) run.ink -= 4; ui.oracle = b || { none: 1 }; save(); return render(); }
     if (t.closest('#useorac') && ui.oracle && ui.oracle.sel) { sel = ui.oracle.sel.map(s => ({ id: s.id, ch: s.ch })); return render(); }
     if (t.closest('#bag')) return showBag();
   }
