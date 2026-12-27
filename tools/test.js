@@ -105,6 +105,30 @@ for (const w of ['cechuje', 'zakochuje', 'ciotka', 'ciotce', 'duplikat', 'żydem
 { const words = ['dupa', 'kot'], old = globalThis.dict; globalThis.dict = { has: w => words.includes(w), each: (l, cb) => words.forEach(w => cb(w, 1)) };
   assert.strictEqual(L.oracle(fight('literowka', 'dupakotb')).w, 'kot'); assert.strictEqual(L.oracle(fight('literowka', 'dupabcde')), null); globalThis.dict = old; }
 
+// Statystyki: zliczanie wypraw, pogromców i słów; limit słów zostawia najczęstsze.
+{
+  const end = (win, words) => ({ cls: 'poezja', pen: 2, result: { win }, fight: { enemy: { key: 'byk' } }, usedRun: words });
+  let s = L.addRun(null, end(true, ['kot', 'pies'])); s = L.addRun(s, end(false, ['kot']));
+  assert.deepStrictEqual(s, { runs: { poezja: { 2: [2, 1] } }, killers: { byk: 1 }, words: { kot: 2, pies: 1 } });
+  const many = Array.from({ length: 300 }, (_, i) => 'a' + L.ALPHA[i % 32] + L.ALPHA[Math.floor(i / 32)]); s = L.addRun(s, end(true, many));
+  assert.strictEqual(Object.keys(s.words).length, 200); assert.strictEqual(s.words.kot, 2);
+}
+
+// Wydarzenia: każdy wybór w każdym wydarzeniu działa, nie psuje liczb i daje tekst.
+globalThis.dict = { has: () => true };
+for (const [id, E] of Object.entries(L.EVENTS)) E.choices.forEach((c, i) => { for (let k = 0; k < 40; k++) {
+  const r = L.newRun(id + k, false, 'poezja'); r.ink = 100; r.scrolls = []; r.talismans = k % 2 ? ['rymopis', 'epopeja'] : ['rymopis', 'lustro']; r.bag.push({ id: r.nextId++, ch: '#', mod: null });
+  r.event = { id, data: E.setup ? E.setup(r) : null, result: null }; if (c.can && !c.can(r, r.event)) continue;
+  const res = L.eventChoose(r, i, 'próba'); assert.ok(res && res.text && !/undefined|NaN/.test(res.text), id);
+  assert.ok(r.hp > 0 && r.hp <= r.hpMax && r.ink >= 0 && r.talismans.length <= L.talMax(r) && r.scrolls.length <= L.SCROLL_MAX && r.talismans.every(t => L.TAL[t]) && new Set(r.talismans).size === r.talismans.length, id + i);
+} });
+{
+  const ask = w => { const r = L.newRun('rym', false); r.event = { id: 'pojedynek', data: { word: 'morze', end: 'orze' }, result: null }; return !!L.eventChoose(r, 0, w).pick; };
+  assert.deepStrictEqual(['pisorze', 'morze', 'zorze', 'orze', 'kotek'].map(ask), [true, false, true, false, false]);
+  const r = L.newRun('para', false); r.ink = 30; r.talismans = ['prolog']; r.event = { id: 'swaty', data: null, result: null }; L.eventChoose(r, 0);
+  assert.deepStrictEqual([r.talismans, r.ink], [['prolog', 'inicjal'], 0]);
+}
+
 // Serie wypraw dnia: przełom miesiąca i roku, przerwa, jeszcze nierozegrane dzisiaj.
 assert.deepStrictEqual(L.streaks(['20261231', '20270101', '20261230'], '20270101'), { now: 3, best: 3 });
 assert.deepStrictEqual(L.streaks(['20260227', '20260228', '20260301'], '20260302'), { now: 3, best: 3 });
@@ -112,8 +136,8 @@ assert.deepStrictEqual(L.streaks(['20260301', '20260302', '20260305'], '20260308
 assert.deepStrictEqual(L.streaks([], '20260308'), { now: 0, best: 0 });
 // Kopia postępu: powrót bez strat, łączenie bez cofania, odrzucanie śmieci i obcego HTML.
 {
-  const ids = ['byk', 'osiem'], empty = { ach: {}, best: {}, daily: {} };
-  const p = { ach: { byk: '20261201' }, best: { dmg: 900, word: 'żółw', wdmg: 80, wins: 2, pen: 3, daily: '20261220' }, daily: { 20261220: { win: true, ch: 3, cls: 'poezja', dmg: 900, word: 'żółw' } } };
+  const ids = ['byk', 'osiem'], stats = { runs: {}, killers: {}, words: {} }, empty = { ach: {}, best: {}, daily: {}, stats };
+  const p = { ach: { byk: '20261201' }, best: { dmg: 900, word: 'żółw', wdmg: 80, wins: 2, pen: 3, daily: '20261220' }, daily: { 20261220: { win: true, ch: 3, cls: 'poezja', dmg: 900, word: 'żółw' } }, stats: { runs: { poezja: { 0: [3, 1], 2: [4, 2] } }, killers: { byk: 2 }, words: { żółw: 5, kot: 1 } } };
   const code = L.packProgress(p);
   assert.deepStrictEqual(L.mergeProgress(empty, code.slice(0, 30) + '\n ' + code.slice(30), ids), p);
   assert.deepStrictEqual(L.mergeProgress(p, code, ids), p);   // dwukrotne wczytanie niczego nie podwaja
@@ -123,8 +147,9 @@ assert.deepStrictEqual(L.streaks([], '20260308'), { now: 0, best: 0 });
   assert.deepStrictEqual([m.best.dmg, m.best.wins, m.best.pen, m.best.word], [1000, 2, 3, 'żółw']);
   assert.strictEqual(m.daily[20261220].ch, 1);   // zostaje pierwszy wynik z tego urządzenia
   for (const bad of ['', 'abc', 'LM1.', 'LM1.%%%', code.slice(0, -20), L.packProgress(null)]) assert.strictEqual(L.mergeProgress(mine, bad, ids), null);
+  assert.deepStrictEqual(m.stats, p.stats);   // starszy zapis bez statystyk
   const x = '<img src=x onerror=alert(1)>';
-  const evil = L.packProgress({ ach: { byk: x, obce: '20261201' }, best: { dmg: x, word: x, wdmg: 99, wins: -1, pen: 99, daily: x }, daily: { [x]: { win: 1, ch: 1, cls: 'poezja' }, 20269999: { ch: 1, cls: 'poezja' }, 20261201: { win: x, ch: x, cls: 'poezja' }, 20261202: { win: x, ch: 2, cls: 'constructor' }, 20261203: { win: x, ch: 2, cls: 'poezja', dmg: x, word: x } } });
-  assert.deepStrictEqual(L.mergeProgress(empty, evil, ids), { ach: {}, best: {}, daily: { 20261203: { win: false, ch: 2, cls: 'poezja', dmg: 0, word: '' } } });
+  const evil = L.packProgress({ ach: { byk: x, obce: '20261201' }, best: { dmg: x, word: x, wdmg: 99, wins: -1, pen: 99, daily: x }, daily: { [x]: { win: 1, ch: 1, cls: 'poezja' }, 20269999: { ch: 1, cls: 'poezja' }, 20261201: { win: x, ch: x, cls: 'poezja' }, 20261202: { win: x, ch: 2, cls: 'constructor' }, 20261203: { win: x, ch: 2, cls: 'poezja', dmg: x, word: x } }, stats: { runs: { [x]: { 0: [1, 1] }, poezja: { 0: [2, 5], 1: x, 9: [1, 1] } }, killers: { [x]: 1, byk: x }, words: { [x]: 3, kot: -1, pies: x } } });
+  assert.deepStrictEqual(L.mergeProgress(empty, evil, ids), { ach: {}, best: {}, daily: { 20261203: { win: false, ch: 2, cls: 'poezja', dmg: 0, word: '' } }, stats: { runs: { poezja: { 0: [2, 0] } }, killers: {}, words: {} } });
 }
 console.log('OK');

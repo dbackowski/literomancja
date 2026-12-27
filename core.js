@@ -595,6 +595,8 @@
   // choice: { label, desc, can(run, ev) -> bool, go(run, ev, input) -> { text, pick?, input? } }
   const CONTEST = [[['ż'], 7], [['ó'], 8], [['ś', 'ć'], 5], [['rz', 'ó'], 6], [['ź'], 5], [['ę', 'ą'], 6], [['ch', 'ł'], 6], [['sz', 'cz'], 7], [['ń'], 7], [['dź'], 5]];
   const ANAGRAMS = ['atrament', 'zakładka', 'kronika', 'opowieść', 'rękopis', 'czcionka', 'poemat', 'okładka', 'zeszyt', 'kałamarz', 'wiersz', 'przypis', 'słownik', 'legenda', 'biblioteka'];
+  const RHYMES = [['morze', 'orze'], ['kwiatek', 'atek'], ['redakcja', 'acja'], ['radość', 'ość'], ['pisanie', 'anie'], ['chmura', 'ura'], ['boisko', 'isko'], ['kotek', 'otek'], ['książka', 'ążka']];
+  const lonely = r => r.talismans.filter(id => partnerOf(id) && !has(r, partnerOf(id)));   // talizmany bez drugiej połowy duetu
   const sorted = w => [...w].sort().join('');
   const randTal = run => { const fr = freeTalismans(run); return fr.length ? pick(run, fr) : null; };
   const EVENTS = {
@@ -690,6 +692,54 @@
         { label: 'Sprzedaj talizman', desc: 'Oddaj losowy talizman za ● 40.', can: r => r.talismans.length > 0, go(r) { const k = pick(r, r.talismans); r.talismans.splice(r.talismans.indexOf(k), 1); r.ink += 40; return { text: `${TAL[k].n} znika pod ladą. Na blacie ląduje ● 40.` }; } },
         { label: 'Odejdź', desc: '', go: () => ({ text: 'Dzwonek nad drzwiami brzęczy na pożegnanie.' }) },
       ] },
+    swaty: { n: 'Biuro matrymonialne słów', art: 'rings', text: '„Rzeczownik szuka czasownika, cel poważny”. Za biurkiem swatka przegląda kartotekę. „A twoje talizmany? Nie czują się samotne?”',
+      choices: [
+        { label: 'Znajdź drugą połowę', desc: 'Za ● 30 dostajesz talizman do duetu z jednym z twoich.', can: r => r.ink >= 30 && r.talismans.length < talMax(r) && lonely(r).length > 0,
+          go(r) { r.ink -= 30; const a = pick(r, lonely(r)), b = partnerOf(a); r.talismans.push(b); return { text: `${TAL[a].n} i ${TAL[b].n} od razu mają się ku sobie. Duet „${duetOf(a).n}” gotowy!`, good: 1 }; } },
+        { label: 'Wymień samotny talizman', desc: 'Oddaj losowy talizman bez pary. W zamian ● 25 i losowy zwój.', can: r => lonely(r).length > 0 && r.scrolls.length < SCROLL_MAX,
+          go(r) { const a = pick(r, lonely(r)), k = pick(r, Object.keys(SCROLLS)); r.talismans.splice(r.talismans.indexOf(a), 1); r.ink += 25; r.scrolls.push(k); return { text: `${TAL[a].n} zostaje w kartotece. Dostajesz ● 25 i ${SCROLLS[k].n}.` }; } },
+        { label: 'Odejdź', desc: '', go: () => ({ text: 'Swatka wzdycha i stempluje następny formularz.' }) },
+      ] },
+    pojedynek: { n: 'Pojedynek na rymy', art: 'mask', text: 'Na podwyższeniu stoi raper w pelerynie barda. Rzuca słowo w tłum i wskazuje palcem na ciebie.',
+      setup(r) { const [word, end] = pick(r, RHYMES); return { word, end }; },
+      choices: [
+        { label: 'Odpowiedz rymem', desc: 'Jedna próba. Nagroda: ● 25 i zielona płytka.', input: true,
+          go(r, e, w) {
+            w = (w || '').trim().toLowerCase(); const { word, end } = e.data;
+            if (w !== word && w.length >= 5 && w.endsWith(end) && G.dict && G.dict.has(w)) { r.ink += 25; return { text: `„${w.toUpperCase()}”! Tłum szaleje. Dostajesz ● 25 i zieloną płytkę.`, pick: { t: 'mod', mod: 'heal' } }; }
+            return { bad: 1, text: `„${w.toUpperCase() || '…'}” – tłum kręci głową. ${w === word ? 'To samo słowo to nie rym.' : !w.endsWith(end) ? 'To się nie rymuje.' : w.length < 5 ? 'Za krótkie.' : 'Nie ma takiego słowa w słowniku.'}` };
+          } },
+        { label: 'Zejdź ze sceny', desc: '', go: () => ({ text: 'Bard macha peleryną i szuka kolejnej osoby.' }) },
+      ] },
+    skryptorium: { n: 'Skryptorium', art: 'candle', text: 'W blasku świec mnisi przepisują księgi. Jeden podnosi głowę: „Mamy złotą nić, mamy skórę. Brakuje nam tylko rąk do pracy”.',
+      choices: [
+        { label: 'Pomóż przy oprawie', desc: '−10 PŻ. Losowy talizman zostaje oprawiony (✦).', can: r => r.hp > 10 && canBind(r).length > 0,
+          go(r) { r.hp -= 10; const id = pick(r, canBind(r)); r.bound = [...(r.bound || []), id]; return { text: `Palce bolą od igły, ale ${TAL[id].n} lśni złotą nicią. Gdy zadziała, doda jeszcze +${BIND} do sumy.`, good: 1 }; } },
+        { label: 'Przepisz stronę', desc: 'Za ● 10 dodaj do worka kopię wybranej płytki (razem z ulepszeniem).', can: r => r.ink >= 10, go: () => ({ text: 'Mnich podsuwa pergamin i czeka na wzór.', pick: { t: 'copy', ink: 10 } }) },
+        { label: 'Odejdź na palcach', desc: '', go: () => ({ text: 'Pióra skrzypią dalej.' }) },
+      ] },
+    pchlitarg: { n: 'Pchli targ liter', art: 'crate', text: 'Na kocu leżą litery po przejściach. „Bez zwrotów, bez gwarancji” – ostrzega handlarka.',
+      choices: [
+        { label: 'Weź karton w ciemno', desc: 'Za ● 12: dwie losowe ulepszone płytki, ale i jeden kleks.', can: r => r.ink >= 12,
+          go(r) { r.ink -= 12; const got = [0, 1].map(() => { const t = { id: r.nextId++, ch: pick(r, [...COMMON]), mod: pick(r, ['gold', 'fire', 'stone']) }; r.bag.push(t); return `${t.ch.toUpperCase()} (${MODS[t.mod].n.toLowerCase()})`; }); r.bag.push({ id: r.nextId++, ch: '#', mod: null }); return { text: `W kartonie: ${got.join(' i ')}. Na dnie zasechł kleks.`, good: 1 }; } },
+        { label: 'Wymień zwykłą płytkę', desc: 'Za ● 15 losowa zwykła płytka zamienia się w „?”, czyli dowolną literę.', can: r => r.ink >= 15 && r.bag.some(t => !t.mod && t.ch !== '?' && t.ch !== '#'),
+          go(r) { r.ink -= 15; const t = pick(r, r.bag.filter(t => !t.mod && t.ch !== '?' && t.ch !== '#')), old = t.ch; t.ch = '?'; return { text: `Handlarka ściera z płytki ${old.toUpperCase()}. Teraz może być czymkolwiek.`, good: 1 }; } },
+        { label: 'Oddaj kleksy', desc: 'Wszystkie kleksy znikają z worka.', can: r => r.bag.some(t => t.ch === '#'), go(r) { r.bag = r.bag.filter(t => t.ch !== '#'); return { text: '„Vintage!” – cieszy się handlarka i chowa kleksy do pudełka.', good: 1 }; } },
+        { label: 'Odejdź', desc: '', go: () => ({ text: 'Za plecami ktoś targuje się o przecinek.' }) },
+      ] },
+    termin: { n: 'Termin oddania', art: 'clock', text: 'Zegar na ścianie redakcji bije północ. Tekst miał być na wczoraj, a kartka wciąż jest pusta.',
+      choices: [
+        { label: 'Pisz do świtu', desc: '−12 PŻ. Wybrana płytka staje się ognista.', can: r => r.hp > 12, go(r) { r.hp -= 12; return { text: 'O świcie palce są czarne od atramentu, a litery parzą.', good: 1, pick: { t: 'mod', mod: 'fire' } }; } },
+        { label: 'Weź zaliczkę', desc: '+● 40, −5 maks. PŻ.', can: r => r.hpMax > 30, go(r) { r.ink += 40; r.hpMax -= 5; r.hp = Math.min(r.hp, r.hpMax); return { text: 'Podpis na umowie, ● 40 w kieszeni i lekki ucisk w żołądku. −5 maks. PŻ.', good: 1 }; } },
+        { label: 'Prześpij się z tym', desc: 'Lecz 12 PŻ.', go(r) { const h0 = r.hp; r.hp = Math.min(r.hpMax, r.hp + 12); return { text: `Rano wszystko brzmi lepiej. Odzyskujesz ${r.hp - h0} PŻ.` }; } },
+      ] },
+    kawiarnia: { n: 'Kawiarnia literacka', art: 'cup', text: 'Dym, gwar i zapach kawy. Przy każdym stoliku ktoś kłóci się o przecinek.',
+      choices: [
+        { label: 'Zamów dużą czarną', desc: 'Za ● 12 lecz 25 PŻ.', can: r => r.ink >= 12, go(r) { r.ink -= 12; const h0 = r.hp; r.hp = Math.min(r.hpMax, r.hp + 25); return { text: `Kawa stawia na nogi. Odzyskujesz ${r.hp - h0} PŻ.` }; } },
+        { label: 'Wystąp w duecie', desc: 'Tylko z działającym duetem (◆): +8 maks. PŻ i ● 15.', can: r => activeDuets(r).length > 0, go(r) { r.hpMax += 8; r.hp += 8; r.ink += 15; return { text: `„${activeDuets(r)[0].n}” porywa całą salę. +8 maks. PŻ i ● 15 z kapelusza.`, good: 1 }; } },
+        { label: 'Podsłuchaj sąsiedni stolik', desc: 'Pół na pół: losowy zwój albo −5 PŻ.', can: r => r.scrolls.length < SCROLL_MAX && r.hp > 5, go(r) { if (rnd(r) < 0.5) { const k = pick(r, Object.keys(SCROLLS)); r.scrolls.push(k); return { text: `Ktoś zostawia na krześle ${SCROLLS[k].n}.`, good: 1 }; } r.hp -= 5; return { text: 'Kelner oblewa cię wrzątkiem. −5 PŻ.' }; } },
+        { label: 'Wyjdź', desc: '', go: () => ({ text: 'Spór o przecinek trwa.' }) },
+      ] },
     czytelnia: { n: 'Czytelnia', art: 'book', rest: 1, text: 'Cicha czytelnia przed ostatnim starciem rozdziału. Lampa, fotel i trochę czasu.',
       choices: [
         { label: 'Odpocznij', desc: r => `Lecz ${Math.round(penOf(r).rest * 100)}% maks. PŻ.`, go(r) { const h = Math.round(r.hpMax * penOf(r).rest), h0 = r.hp; r.hp = Math.min(r.hpMax, r.hp + h); return { text: `Odzyskujesz ${r.hp - h0} PŻ.` }; } },
@@ -737,8 +787,34 @@
     return { now: prev && (prev === today || after(prev) === today) ? n : 0, best };
   }
 
+  // ---------- statystyki ----------
+  // { runs: { ścieżka: { pióro: [rozegrane, wygrane] } }, killers: { wróg: ile }, words: { słowo: w ilu wyprawach } }
+  const WORDS_MAX = 200;
+  const isNum = (x, max = 1e9) => Number.isInteger(x) && x > 0 && x <= max;
+  const isWord = x => typeof x === 'string' && x.length > 1 && x.length <= MAXLEN && [...x].every(c => ALPHA.includes(c));
+  const topWords = words => Object.fromEntries(Object.entries(words).sort((a, b) => b[1] - a[1]).slice(0, WORDS_MAX));
+  // Łączy zestawy, biorąc z każdego pola większą liczbę (ponowne wczytanie kopii niczego nie podwaja). Przepuszcza tylko poprawne pola.
+  function mergeStats(...all) {
+    const out = { runs: {}, killers: {}, words: {} }, obj = x => (x && typeof x === 'object' ? x : {});
+    for (const s of all.map(obj)) {
+      for (const cls of Object.keys(CLASSES)) PENS.forEach((_, pen) => {
+        const c = obj(obj(s.runs)[cls])[pen]; if (!Array.isArray(c) || !isNum(c[0])) return;
+        const row = (out.runs[cls] = out.runs[cls] || {}), old = row[pen] || [0, 0]; row[pen] = [Math.max(old[0], c[0]), Math.max(old[1], isNum(c[1], c[0]) ? c[1] : 0)];
+      });
+      for (const k of Object.keys(ENEMIES)) { const n = obj(s.killers)[k]; if (isNum(n)) out.killers[k] = Math.max(out.killers[k] || 0, n); }
+      for (const [w, n] of Object.entries(obj(s.words))) if (isWord(w) && isNum(n)) out.words[w] = Math.max(out.words[w] || 0, n);
+    }
+    out.words = topWords(out.words); return out;
+  }
+  function addRun(stats, run) {   // po zakończeniu wyprawy
+    const s = mergeStats(stats), row = (s.runs[run.cls] = s.runs[run.cls] || {}), cell = (row[run.pen || 0] = row[run.pen || 0] || [0, 0]), win = !!run.result.win;
+    cell[0]++; if (win) cell[1]++; else if (run.fight) s.killers[run.fight.enemy.key] = (s.killers[run.fight.enemy.key] || 0) + 1;
+    const fresh = {}; for (const w of run.usedRun) fresh[w] = (s.words[w] || 0) + 1;   // najpierw świeże: przy równej liczbie zostają one
+    s.words = topWords({ ...fresh, ...Object.fromEntries(Object.entries(s.words).filter(([w]) => !fresh[w])) }); return s;
+  }
+
   // ---------- kopia postępu ----------
-  // p: { ach: { id: RRRRMMDD }, best: { dmg, word, wdmg, wins, pen, daily }, daily: { RRRRMMDD: { win, ch, cls, dmg, word } } }
+  // p: { ach: { id: RRRRMMDD }, best: { dmg, word, wdmg, wins, pen, daily }, daily: { RRRRMMDD: { win, ch, cls, dmg, word } }, stats (jak wyżej) }
   const CODE = 'LM1.';
   const packProgress = p => CODE + btoa(Array.from(new TextEncoder().encode(JSON.stringify(p)), b => String.fromCharCode(b)).join(''));
   // Łączy kod z obecnym postępem (niczego nie odbiera). Kod może pochodzić od kogokolwiek, więc przechodzą tylko sprawdzone pola. Zły kod: null.
@@ -757,9 +833,9 @@
     if (word(b.word) && num(b.wdmg) > num(best.wdmg)) { best.word = b.word; best.wdmg = b.wdmg; }
     if (day(b.daily) && !(best.daily >= b.daily)) best.daily = b.daily;
     for (const [d, r] of Object.entries(obj(p.daily))) if (day(d) && !daily[d] && r && num(r.ch, CHAPTERS.length) && Object.keys(CLASSES).includes(r.cls)) daily[d] = { win: r.win === true, ch: r.ch, cls: r.cls, dmg: num(r.dmg), word: word(r.word) };
-    return { ach, best, daily };
+    return { ach, best, daily, stats: mergeStats(mine.stats, p.stats) };
   }
 
   G.LM = { DUETS, duetOf, partnerOf, activeDuets, reroll, rerollPrice, PENS, GUARD, guardOf, SCROLLS, SCROLL_MAX, CLASSES, useScroll, ALPHA, VAL, DIAC, LEN_MULT, TAL, TAL_MAX, BIND, talMax, canBind, RUDE, ENEMIES, CHAPTERS, NODES, NODE_NAMES, MAP_ROWS, MAP_COLS, EVENTS, ELITES, available, enterNode, mapNode, eventChoose, MODS, Dict, newRun, startFight, evaluate, play, exchange, oracle, assign,
-    advance, apply, describe, dailyClass, bossOf, worthless, dayKey, streaks, packProgress, mergeProgress, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
+    advance, apply, describe, dailyClass, bossOf, worthless, dayKey, streaks, packProgress, mergeProgress, mergeStats, addRun, RHYMES, intent, handSize, tileById, tileCh, makeShop, hashStr, rnd, shuffle, fmt, nodeType };
 })(typeof window !== 'undefined' ? window : globalThis);
